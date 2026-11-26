@@ -2,3 +2,6 @@
 __pycache__/
 .ipynb_checkpoints/
 .DS_Store
+
+# dados brutos do BeyondArena: baixados por scripts/baixar_dados.py (licença dos resultados não declarada)
+dados/brutos/resultados/

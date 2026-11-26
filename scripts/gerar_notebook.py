@@ -1,8 +1,8 @@
-"""Gera o notebook validacao.ipynb.
+"""Gera o notebook analise.ipynb.
 
 Uso (na raiz do repositório):
     .venv/bin/python scripts/gerar_notebook.py
-    .venv/bin/jupyter nbconvert --to notebook --execute --inplace validacao.ipynb
+    .venv/bin/jupyter nbconvert --to notebook --execute --inplace analise.ipynb
 
 O notebook é gerado por este script para que texto e código fiquem versionados
 de forma legível. Edite aqui, não no .ipynb, ou as mudanças serão sobrescritas.
@@ -17,73 +17,77 @@ md = lambda s: C.append(nbf.v4.new_markdown_cell(s))
 code = lambda s: C.append(nbf.v4.new_code_cell(s))
 
 # ---------------------------------------------------------------------------
-md("""# Validação dos resultados — Biocomputação neuronal (MCEQ 12576, PUC-Campinas)
+md("""# Ajuste de hiperparâmetros em dados tabulares — análise do BeyondArena (MCEQ 12576, PUC-Campinas)
 
 ## Para que serve este notebook
-Ele reexecuta **do zero**, a partir do CSV público, todos os números que aparecem no rascunho do
-artigo (`atividade.docx`) e confere se batem. É também o **pacote de reprodutibilidade** exigido no
-roteiro (Seção 8): quem clonar o repositório e rodar este notebook deve obter os mesmos números do artigo.
+Ele vai **dos dados brutos públicos aos números e figuras do artigo**, sem nenhuma etapa manual. É o
+**pacote de reprodutibilidade** exigido no roteiro (Seção 8): quem clonar o repositório e rodar este
+notebook deve obter os mesmos números.
 
-## Pergunta e hipóteses (do protocolo)
-- **Pergunta:** a acurácia de classificação de dígitos obtida a partir de sinais **reais** de culturas
-  neuronais humanas supera a de um **controle aleatorizado** (`Random`)?
-- **Δ** = acurácia Real − acurácia Random, calculada **por chip** (média das sessões do chip).
+## Pergunta e hipóteses (protocolo)
+- **Contexto:** quem desenvolve um sistema com aprendizado de máquina sobre dados tabulares precisa decidir
+  se vale gastar tempo de máquina **ajustando hiperparâmetros** ou se a **configuração padrão** do
+  algoritmo basta.
+- **Pergunta:** ajustar os hiperparâmetros (*tuned*) reduz o erro de teste em relação à configuração
+  padrão (*default*) dos mesmos algoritmos, nos mesmos datasets?
+- **VI (fator):** configuração, com 2 níveis: `default` e `tuned`.
+- **VD:** **ganho relativo do ajuste** = 100 × (1 − erro_tuned / erro_default), em **%**. Positivo quer
+  dizer que o ajuste reduziu o erro. É calculado por modelo e dataset e resumido por **dataset** (Δ =
+  média dos 8 modelos).
 - **H0:** μΔ ≤ 0  **H1:** μΔ > 0 (unilateral)  **α = 0,05**
-- **Tipo de estudo:** reanálise **observacional** de resultados já publicados. Não houve sorteio feito por
-  nós, então nenhuma afirmação é causal. A hipótese **não foi pré-registrada** antes de inspecionar a
-  base, por isso o artigo a declara **exploratória**.
+- **Tipo de estudo:** reanálise de um **experimento publicado** (benchmark controlado pelos autores:
+  mesmos datasets, mesmos splits, mesmo orçamento de busca para todos os modelos). Nós não sorteamos nada;
+  os datasets não são uma amostra aleatória de todos os problemas tabulares.
+
+**Quando o plano foi fixado.** A base foi trocada em 25/11/2026, por sugestão do professor (base maior). O
+plano acima foi escrito depois de inspecionar a **estrutura** da base (colunas, cobertura, número de
+datasets) e um Friedman exploratório entre os 8 algoritmos, mas **antes** de calcular qualquer ganho
+default × tuned. Isso é declarado no artigo.
 
 ## Três níveis de análise (não misturar no artigo)
 | Nível | O que é | Seções |
 |---|---|---|
-| **Protocolo** | Teste principal (Wilcoxon pareado) e alternativo (t pareado), efeito e IC, como escritos no protocolo | 5 a 8, 10 |
-| **Demonstração de método** | O mapa de decisão da aula 08 aplicado aos mesmos dados, para mostrar o que muda quando se escolhe a linha errada. Não testa hipótese nova | 9 |
-| **Exploratório** | Recortes que surgiram depois de olhar os dados (robustez, lotes, arquitetura). Vão para a subseção "Análises exploratórias" | 11 a 13 |
+| **Protocolo** | Teste principal (Wilcoxon pareado) e alternativo (t pareado), efeito, IC e poder | 5 a 8, 10 |
+| **Demonstração de método** | O mapa de decisão da aula 08 aplicado aos mesmos pares, para mostrar o que muda quando se ignora o bloco | 9 |
+| **Exploratório** | Perguntas que surgiram depois: robustez, por modelo, comparação dos 8 algoritmos, tipo de divisão, tamanho do dataset | 11 a 15 |
 
 ## Roteiro do notebook
 | Seção | O que faz | Aula de referência |
 |---|---|---|
 | 0 | Configuração e funções de checagem | — |
 | 1 | Carrega os dados brutos e confere a proveniência | — |
-| 2 | Limpeza com regras declaradas | — |
-| 3 | Agrega sessões por chip (unidade de análise) | 07 |
+| 2 | Limpeza com regras declaradas | 04 |
+| 3 | Unidade de análise: o dataset | 07 |
 | 4 | Ficha da análise e mapa de decisão | 08 |
 | 5 | Estatística descritiva (Tabela 1) | 04 |
 | 6 | Pressupostos: normalidade das diferenças | 04, 07 |
 | 7 | Teste principal: Wilcoxon pareado + r bisserial | 07, 08 |
-| 8 | Teste alternativo paramétrico: t pareado, d_z, IC95%, permutação | 06, 07 |
-| 9 | Comparativo: o mapa inteiro aplicado a Real × Random | 08 |
+| 8 | Teste alternativo: t pareado, d_z, IC95%, poder | 06, 07 |
+| 9 | Comparativo: o mapa de decisão com e sem blocos | 07, 08 |
 | 10 | Figura 1 | 04 |
 | 11 | Exploratória: robustez às decisões de análise | — |
-| 12 | Exploratória: lotes de gravação (Welch e Mann-Whitney) | 06, 08 |
-| 13 | Exploratória: arquitetura (ANOVA e Kruskal-Wallis) | 08 |
-| 14 | Quantos testes foram feitos | 06 |
-| 15 | Resumo da validação | — |
+| 12 | Exploratória: ganho por modelo (Wilcoxon + Holm) e custo | 05, 08 |
+| 13 | Exploratória: 8 algoritmos em blocos (Friedman, ANOVA em blocos, W de Kendall) | 08 |
+| 14 | Exploratória: tipo de divisão (Kruskal-Wallis, ANOVA, A de Vargha-Delaney) | 08 |
+| 15 | Exploratória: datasets pequenos × grandes (Welch, Mann-Whitney) | 06, 08 |
+| 16 | Quantos testes foram feitos | 06 |
+| 17 | Resumo e números para o artigo | — |
 
-**Base:** `file_names.csv` do repositório
-[Cortical-Labs/handwritten-digit-neural-cultures](https://github.com/Cortical-Labs/handwritten-digit-neural-cultures),
-associado a Loeffler et al. (2026, preprint bioRxiv). Licença **CC BY-NC 4.0**.""")
+**Base:** resultados do **BeyondArena** (Purucker et al., 2026, arXiv 2606.30410), extensão do **TabArena**
+(Erickson et al., NeurIPS 2025, arXiv 2506.16791). Código em
+[autogluon/tabarena](https://github.com/autogluon/tabarena) (Apache 2.0).""")
 
 # ---------------------------------------------------------------------------
 md("""## 0. Configuração
 
-- Importa as bibliotecas: `pandas` (tabelas), `numpy` (contas), `scipy.stats` e `statsmodels` (testes) e
-  `matplotlib` (gráficos). São as mesmas das aulas 06 a 08.
-- Define os caminhos, o **α = 0,05** e a **semente 2026** (usada só onde há sorteio: bootstrap e permutação).
-
-**Duas funções de checagem, com papéis diferentes:**
-
-| Função | Pergunta que responde | Se falhar |
-|---|---|---|
-| `verifica(nome, condição)` | A análise está **internamente correta**? (dados íntegros, fórmula manual = SciPy, duas implementações do mesmo teste concordam) | O notebook **para com erro** na seção 15 |
-| `confere(nome, obtido, citado, tol)` | O número **escrito no rascunho** é o valor recalculado, arredondado nas casas citadas? | Aparece como divergência a **corrigir no artigo** |
-
-A tolerância de `confere` é sempre **meia unidade da última casa citada**: para um valor citado com 2
-decimais, `tol = 0,005`. Para contagens, `tol = 0`. Assim a checagem não aceita um valor "quase igual":
-aceita exatamente os valores que arredondam para o que está no texto.
-
-`registra(...)` anota cada teste de hipótese executado, para a contagem da seção 14.""")
+- Bibliotecas das aulas 06 a 08: `pandas`, `numpy`, `scipy.stats`, `statsmodels` e `matplotlib`.
+- **α = 0,05** e **semente 2026** (usada só onde há sorteio: bootstrap e figura).
+- `verifica(nome, condição)`: checagem **interna** (dados íntegros, fórmula manual = SciPy). Se alguma
+  falhar, o notebook **para com erro** na seção 17.
+- `registra(...)`: anota cada teste de hipótese executado, para a contagem da seção 16 (roteiro, Seção 9:
+  "relatem quantos testes foram feitos").""")
 code("""from pathlib import Path
+import runpy
 import hashlib
 import itertools
 import numpy as np
@@ -93,23 +97,26 @@ import statsmodels
 from scipy import stats
 from statsmodels.formula.api import ols
 from statsmodels.stats.anova import anova_lm
-from statsmodels.stats.multicomp import pairwise_tukeyhsd
 from statsmodels.stats.multitest import multipletests
+from statsmodels.stats.power import TTestPower
 import matplotlib
 import matplotlib.pyplot as plt
 
-# Raiz do repositório: funciona tanto rodando da raiz quanto de uma subpasta
-RAIZ = Path.cwd() if (Path.cwd() / "dados").exists() else Path.cwd().parent
-BRUTO = RAIZ / "dados/brutos/file_names.csv"
-URL = "https://raw.githubusercontent.com/Cortical-Labs/handwritten-digit-neural-cultures/main/file_names.csv"
-SHA256_ESPERADO = "c5e762bd1f51b47762c0f4ba377698ab5525cc56b6f86ee2c881a6b9b4f52d65"  # versão de 12/11/2026
+RAIZ = Path.cwd() if (Path.cwd() / "scripts").exists() else Path.cwd().parent
+BRUTOS = RAIZ / "dados/brutos"
+LIMPOS = RAIZ / "dados/limpos"
+FIGURAS = RAIZ / "figuras"
 ALPHA = 0.05      # nível de significância, fixado antes da análise
 SEMENTE = 2026    # mesma convenção das aulas (default_rng(2026))
+LIMPOS.mkdir(parents=True, exist_ok=True); FIGURAS.mkdir(exist_ok=True)
 
-(RAIZ / "dados/limpos").mkdir(parents=True, exist_ok=True)
-(RAIZ / "figuras").mkdir(exist_ok=True)
+# Os 8 modelos com default e tuned nos 142 datasets, agrupados por família (usado só nas exploratórias)
+FAMILIA = {"CatBoost": "árvores (boosting)", "LightGBM": "árvores (boosting)", "XGBoost": "árvores (boosting)",
+           "RandomForest": "árvores (bagging)", "ExtraTrees": "árvores (bagging)",
+           "TA-RealMLP": "redes neurais", "TA-TabM": "redes neurais", "LinearModel": "linear"}
+MODELOS = list(FAMILIA)
 
-internas, rascunho, testes = [], [], []
+internas, testes = [], []
 
 def verifica(nome, condicao):
     '''Checagem interna: a análise está correta e consistente?'''
@@ -117,14 +124,8 @@ def verifica(nome, condicao):
     internas.append({"checagem interna": nome, "ok": ok})
     print(f"{'OK   ' if ok else 'FALHA'} {nome}")
 
-def confere(nome, obtido, citado, tol):
-    '''O valor citado no rascunho é o valor recalculado, arredondado? tol = meia unidade da última casa.'''
-    ok = abs(obtido - citado) <= tol * (1 + 1e-9)
-    rascunho.append({"item": nome, "rascunho": citado, "obtido": obtido, "ok": ok})
-    print(f"{'OK      ' if ok else 'DIVERGE '} {nome}: obtido={obtido:.6g} | rascunho={citado:.6g}")
-
 def registra(secao, teste, papel, p):
-    '''Anota um teste de hipótese executado (para a contagem da seção 14).'''
+    '''Anota um teste de hipótese executado (para a contagem da seção 16).'''
     testes.append({"seção": secao, "teste": teste, "papel": papel, "p": float(p)})
 
 def decisao(p):
@@ -134,959 +135,795 @@ print("python", __import__("sys").version.split()[0], "| scipy", scipy.__version
       "| pandas", pd.__version__, "| numpy", np.__version__, "| matplotlib", matplotlib.__version__)""")
 
 # ---------------------------------------------------------------------------
-md("""## 1. Dados brutos
+md("""## 1. Dados brutos e proveniência
 
-**O que faz:** lê o CSV original, sem nenhuma edição manual. Se o arquivo não existir, baixa do GitHub.
+**O que faz:** se os arquivos não existirem, roda `scripts/baixar_dados.py`. Depois confere o **MD5** de
+cada arquivo contra o valor **publicado pelos próprios autores** (`results_checksums.json` do repositório
+`autogluon/tabarena`, commit `c2661e3`). Se a fonte mudar, a checagem falha e fica registrado que os dados
+não são os mesmos.
 
-**Proveniência:** o **SHA-256** é uma "impressão digital" do arquivo. Se a Cortical Labs alterar o CSV no
-GitHub, o hash muda e a checagem interna falha. Assim fica registrado exatamente qual versão dos dados
-usamos.
-
-**Colunas que importam** (dicionário do README do repositório de origem):
-| Coluna | O que o README de origem diz | Como usamos |
+**Duas fontes:**
+| Arquivo | Conteúdo | Origem |
 |---|---|---|
-| `Chip ID` | Identificador do chip (matriz de microeletrodos) | Unidade de análise (bloco) |
-| `Cell Type` | Arquitetura física **e** linhagem celular: `Organoid` = 3D, `PDMS` = rede modular, `Monolayer` = camada plana; `Hippo` = células hipocampais | Só nas exploratórias |
-| `Num Spikes` | Total de disparos neuronais detectados na gravação | Regra de limpeza |
-| `Real` | Acurácia de classificação na tarefa MNIST espaço-temporal | VD, condição Real |
-| `Random` | Acurácia de controle com dados aleatorizados, usada como linha de base | VD, condição controle |
-| `Date` | Data da gravação | Só nas exploratórias (lote) |
+| `resultados/<modelo>.parquet` (8 arquivos) | Uma linha por **dataset × split × modelo × variante**, com o erro de teste e o tempo | `data.tabarena.ai`, servidor oficial dos artefatos |
+| `BeyondArena_tasks_metadata.csv` | Características de cada tarefa: tipo de problema, tipo de divisão, nº de instâncias, domínio | Repositório `autogluon/tabarena`, mesmo commit |
 
-**Limite da documentação:** o README não diz **o que** é aleatorizado no controle (rótulos? disparos?) nem
-como o decodificador foi validado. Isso está no preprint e entra em Ameaças (validade de construção).
+**Como os autores mediram (instrumentação original):** cada modelo foi treinado em cada split com três
+variantes: `default` (hiperparâmetros padrão), `tuned` (busca aleatória com até 200 configurações,
+escolhendo a de **menor erro de validação**) e `tuned + ensemble` (combinação das configurações). O erro é
+medido no **conjunto de teste**, que a busca não vê.
 
-As demais colunas (`Real with Stim`, `Real One Shot`, `Biased Decoder` etc.) têm no README descrições
-idênticas ou genéricas. Como não dá para saber com segurança o que cada uma mede, elas **não são usadas**.
-Isso também evita testes múltiplos.
+**Dicionário das colunas usadas:**
+| Coluna | Significado | Unidade |
+|---|---|---|
+| `dataset` | Identificador da tarefa | — |
+| `fold` | Split (partição treino/teste); de 1 a 60 por dataset | — |
+| `ta_name` | Modelo (algoritmo) | — |
+| `method_subtype` | Variante: `default`, `tuned`, `tuned_ensemble` | — |
+| `metric_error` | Erro de teste: **1 − AUC** (binário), **log loss** (multiclasse), **RMSE** (regressão) | depende do problema |
+| `metric` / `problem_type` | Qual das três métricas acima e o tipo de problema | — |
+| `time_train_s` | Tempo de treino registrado pelos autores | segundos |
+| `imputed` | Se o resultado foi preenchido porque o modelo falhou | — |
 
-**Como ler a saída:** 52 linhas e 15 colunas, com a contagem de sessões por tipo de cultura.""")
-code("""if not BRUTO.exists():
-    BRUTO.parent.mkdir(parents=True, exist_ok=True)
-    import urllib.request; urllib.request.urlretrieve(URL, BRUTO)
+**Atenção às unidades:** o erro de um dataset de regressão (RMSE, na unidade do alvo) não é comparável ao
+de um dataset binário (1 − AUC). Por isso a VD é um **ganho relativo**, sem unidade (seção 3).""")
+code("""if not (BRUTOS / "BeyondArena_tasks_metadata.csv").exists():
+    runpy.run_path(str(RAIZ / "scripts/baixar_dados.py"), run_name="__main__")
 
-sha = hashlib.sha256(BRUTO.read_bytes()).hexdigest()
-print("SHA-256:", sha)
-verifica("SHA-256 do CSV igual ao da versão analisada", sha == SHA256_ESPERADO)
+fonte = runpy.run_path(str(RAIZ / "scripts/baixar_dados.py"))    # só lê as constantes (MD5, commit)
+md5 = lambda p: hashlib.md5(p.read_bytes()).hexdigest()
+for modelo, esperado in fonte["MD5_RESULTADOS"].items():
+    verifica(f"MD5 de {modelo}.parquet = publicado pelos autores", md5(BRUTOS / f"resultados/{modelo}.parquet") == esperado)
+verifica("MD5 dos metadados = registrado no acesso", md5(BRUTOS / "BeyondArena_tasks_metadata.csv") == fonte["MD5_METADADOS"])
 
-bruto = pd.read_csv(BRUTO)
-USADAS = ["Chip ID", "Date", "Cell Type", "Num Spikes", "Real", "Random"]
-print("dimensões (linhas, colunas):", bruto.shape)
-verifica("todas as colunas usadas existem no CSV", set(USADAS) <= set(bruto.columns))
-verifica("nenhuma gravação duplicada (mesmo chip e mesma data)", not bruto.duplicated(["Chip ID", "Date"]).any())
-verifica("Real e Random são proporções entre 0 e 1", bruto[["Real", "Random"]].stack().between(0, 1).all())
-verifica("Real e Random têm 3 casas decimais na fonte",
-         np.allclose(bruto[["Real", "Random"]] * 1000, (bruto[["Real", "Random"]] * 1000).round(), atol=1e-9))
-confere("linhas no CSV", len(bruto), 52, 0)
-bruto["Cell Type"].value_counts()""")
+bruto = pd.concat([pd.read_parquet(BRUTOS / f"resultados/{m}.parquet") for m in MODELOS], ignore_index=True)
+meta_bruto = pd.read_csv(BRUTOS / "BeyondArena_tasks_metadata.csv")
+USADAS = ["dataset", "fold", "ta_name", "method_subtype", "metric_error", "metric", "problem_type", "time_train_s", "imputed"]
+
+print("resultados (linhas, colunas):", bruto.shape, "| metadados:", meta_bruto.shape)
+verifica("todas as colunas usadas existem", set(USADAS) <= set(bruto.columns))
+verifica("os 8 modelos estão presentes", set(bruto["ta_name"]) == set(MODELOS))
+verifica("nenhuma linha duplicada (dataset, split, modelo, variante)",
+         not bruto.duplicated(["dataset", "fold", "ta_name", "method_subtype"]).any())
+display(bruto.groupby(["ta_name", "method_subtype"]).size().unstack().rename_axis(None, axis=1))""")
 
 # ---------------------------------------------------------------------------
 md("""## 2. Limpeza (regras declaradas no Método)
 
 **Regras**, todas relatadas no artigo:
-1. **Remover os controles sem neurônios** — `SDK Random Spikes` (3 sessões, spikes simulados por software)
-   e `Saline` (3 sessões, só solução salina). Eles não são culturas biológicas, então não entram na
-   comparação. Na seção 11 eles são usados para checar se o decodificador fica no acaso sem neurônios.
-2. **Remover sessões com `Num Spikes < 500`** — o rascunho atribui esse limite mínimo de atividade ao
-   artigo de origem. Apenas 1 sessão cai aqui (469 spikes). **Consequência:** essa era a única sessão do
-   chip `MCS_1_43609_00001`, então o chip inteiro sai e os chips biológicos passam de 27 para 26. A seção
-   11 mostra que mantê-lo não muda a conclusão.
+1. **Usar só `default` e `tuned`**, que são os dois níveis da VI. A variante `tuned + ensemble` fica para a
+   robustez (seção 11).
+2. **Excluir resultados imputados** (`imputed = True`), porque não são medições reais. A checagem mostra
+   quantos são.
+3. **Exigir pares completos:** um dataset só entra se os 8 modelos têm `default` e `tuned` **nos mesmos
+   splits**. Assim o pareamento é exato.
 
-**Conversão:** `Real` e `Random` vêm como proporção com 3 casas (0,353) e passam para **percentual** com
-1 casa (35,3%). O `round(1)` não descarta informação: ele só remove o ruído de ponto flutuante da
-multiplicação (0,393 × 100 vira 39,300000000000004 no computador). Esse cuidado importa para os **empates**
-do Wilcoxon (seção 7).
+**Agregação dos splits:** os splits de um dataset são **repetições** da medição (mesma tarefa, partições
+diferentes). Para cada dataset × modelo × variante calculamos a **média do erro entre os splits**, como a
+média das sessões de um chip no trabalho anterior.
 
-**Cuidado com ausentes:** `NaN < 500` é falso em Python, então uma sessão biológica sem contagem de spikes
-passaria pela regra 2 sem ninguém perceber. A checagem abaixo garante que só os controles `Saline` têm
-`Num Spikes` ausente.
+**Metadados:** o CSV traz uma linha por split. Cada dataset deve ter um só tipo de problema, tipo de divisão
+e nº de instâncias; a checagem confirma.
 
-**Saída gravada:** `dados/limpos/sessoes_limpas.csv` (só as colunas usadas; `Real` e `Random` em %).
+**Saídas gravadas:** `dados/limpos/por_dataset_modelo.csv` (142 × 8 linhas) e, na seção 3,
+`dados/limpos/por_dataset.csv`.""")
+code("""imputados = bruto["imputed"].sum()
+print("resultados imputados:", imputados)
+dados = bruto.loc[bruto["method_subtype"].isin(["default", "tuned", "tuned_ensemble"]) & ~bruto["imputed"], USADAS]
 
-**Como ler a saída:** 6 controles e 1 sessão de baixa atividade removidos, sobrando **45 sessões de 26 chips**.""")
-code("""CONTROLES = ["SDK Random Spikes", "Saline"]
-LIMITE_SPIKES = 500
+verifica("sem valores ausentes nas colunas usadas", dados.notna().all().all())
+verifica("erro de teste nunca é negativo", (dados["metric_error"] >= 0).all())
+verifica("cada dataset tem uma só métrica e um só tipo de problema",
+         (dados.groupby("dataset")[["metric", "problem_type"]].nunique() == 1).all().all())
 
-eh_controle = bruto["Cell Type"].isin(CONTROLES)                             # regra 1
-poucos_spikes = ~eh_controle & (bruto["Num Spikes"] < LIMITE_SPIKES)         # regra 2
-bio = bruto.loc[~eh_controle]
+# regra 3: mesmos splits em default e tuned, para todos os modelos
+splits = dados.groupby(["dataset", "ta_name", "method_subtype"])["fold"].apply(frozenset).unstack()
+pareado = (splits["default"] == splits["tuned"]).groupby("dataset").all() & \\
+          (splits.groupby("dataset").size() == len(MODELOS))
+print("datasets com pares completos:", pareado.sum(), "de", len(pareado))
 
-verifica("sessões biológicas sem valor ausente nas colunas usadas", bio[USADAS].notna().all().all())
-verifica("Num Spikes ausente só aparece em controles", not (bruto["Num Spikes"].isna() & ~eh_controle).any())
+por_dm = (dados[dados["dataset"].isin(pareado[pareado].index)]
+          .groupby(["dataset", "ta_name", "method_subtype"])
+          .agg(erro=("metric_error", "mean"), tempo=("time_train_s", "mean"), splits=("fold", "nunique"))
+          .unstack("method_subtype"))
+por_dm.columns = [f"{a}_{b}" for a, b in por_dm.columns]
+por_dm = por_dm.reset_index().rename(columns={"ta_name": "modelo"})
+verifica("erro default médio > 0 em todo par (o ganho relativo existe)", (por_dm["erro_default"] > 0).all())
 
-print("controles removidos:", eh_controle.sum())
-print("sessões < 500 spikes removidas:", poucos_spikes.sum())
-display(bruto.loc[poucos_spikes, ["Chip ID", "Cell Type", "Num Spikes", "Real", "Random"]])
+# metadados: uma linha por dataset
+meta = (meta_bruto.groupby("tabarena_task_name")
+        .agg(problema=("problem_type", "first"), divisao=("task_type", "first"), instancias=("num_instances", "first"),
+             atributos=("num_features", "first"), dominio=("domain", "first"),
+             n_div=("task_type", "nunique"), n_inst=("num_instances", "nunique")))
+verifica("cada dataset tem um só tipo de divisão e um só nº de instâncias", (meta[["n_div", "n_inst"]] == 1).all().all())
+meta = meta.drop(columns=["n_div", "n_inst"])
+verifica("todo dataset dos resultados tem metadados", set(por_dm["dataset"]) <= set(meta.index))
 
-limpo = bruto.loc[~eh_controle & ~poucos_spikes, ["Sys-ID"] + USADAS].copy()
-limpo[["Real", "Random"]] = (limpo[["Real", "Random"]] * 100).round(1)        # proporção -> %
-limpo["Num Spikes"] = limpo["Num Spikes"].astype(int)
-limpo.to_csv(RAIZ / "dados/limpos/sessoes_limpas.csv", index=False)
-
-chips_perdidos = sorted(set(bio["Chip ID"]) - set(limpo["Chip ID"]))
-print("chips biológicos antes da regra 2:", bio["Chip ID"].nunique(), "| chips que saem por inteiro:", chips_perdidos)
-
-confere("controles excluídos", eh_controle.sum(), 6, 0)
-confere("sessões <500 excluídas", poucos_spikes.sum(), 1, 0)
-confere("sessões biológicas", len(limpo), 45, 0)
-confere("chips únicos", limpo["Chip ID"].nunique(), 26, 0)
-verifica("excluídas + mantidas = 52 linhas", eh_controle.sum() + poucos_spikes.sum() + len(limpo) == len(bruto))""")
-
-md("""**Observação sobre a fonte (não afeta a análise).** Duas gravações de chips e datas diferentes têm
-exatamente o mesmo `Num Spikes` (383128). Pode ser coincidência ou erro de preenchimento na tabela
-original. Como `Num Spikes` só é usado na regra dos 500 e os dois valores estão muito acima do limite,
-nada muda. Fica registrado por transparência.""")
-code("""repetidos = bio[bio["Num Spikes"].duplicated(keep=False)]
-display(repetidos[["Sys-ID", "Chip ID", "Date", "Cell Type", "Num Spikes", "Real", "Random"]])""")
+por_dm.to_csv(LIMPOS / "por_dataset_modelo.csv", index=False)
+print("linhas em por_dataset_modelo:", len(por_dm), "| datasets:", por_dm["dataset"].nunique())""")
 
 # ---------------------------------------------------------------------------
-md("""## 3. Agregação por chip (unidade de análise)
+md("""## 3. Unidade de análise: o dataset
 
-**Problema:** alguns chips foram gravados várias vezes (até 4 sessões). Se cada sessão contasse como uma
-observação independente, os chips mais gravados pesariam mais e o *n* ficaria inflado (45 em vez de 26).
-Isso se chama **pseudorreplicação**.
+**Ganho relativo** de um modelo num dataset: **g = 100 × (1 − erro_tuned / erro_default)**, em %.
+- g = 10% quer dizer que o ajuste reduziu o erro em 10% do valor padrão; g < 0 quer dizer que piorou.
+- Por ser uma **razão**, g não depende da métrica: 10% de redução vale o mesmo para AUC, log loss ou RMSE.
 
-**Solução:** a **unidade de análise é o chip**. Para cada chip calculamos a média de `Real` e de `Random`
-entre as suas sessões, e a diferença **`Dif` = Real − Random**.
+**Por que não usar os 1 136 pares (142 datasets × 8 modelos) como observações?** Os 8 modelos rodam **nos
+mesmos dados**: um dataset "fácil de melhorar" puxa os 8 ganhos juntos. Tratar os 1 136 pares como
+independentes inflaria o *n*, que é a **pseudorreplicação** vista na aula 07. A unidade é o **dataset**:
+**Δ = média dos 8 ganhos**, e n = 142.
 
-**Desenho:** cada chip tem as duas condições (Real e Random), então o desenho é **pareado**. Cada chip é
-um **bloco**, como os *runners* da aula 07. A análise usa as **diferenças dentro do chip**.
+**Desenho:** cada dataset recebe as **duas** condições (default e tuned), então o desenho é **pareado**, com
+o dataset como **bloco** (como os *runners* da aula 07). Isso é o que permite comparar erros de escalas tão
+diferentes: a comparação é sempre **dentro** do dataset.
 
-**Arredondamento a 6 casas:** a média de 2, 3 ou 4 sessões gera ruído de ponto flutuante na 14ª casa
-(22,699999999999996 em vez de 22,7). Dois chips com a mesma diferença deixariam de ser reconhecidos como
-empatados. Arredondar a 6 casas remove o ruído sem fundir valores realmente distintos: a menor distância
-possível entre duas médias diferentes é 0,1/12 ≈ 0,008. A checagem abaixo confirma que o número de valores
-distintos não depende da casa escolhida.
+**Saída gravada:** `dados/limpos/por_dataset.csv`.""")
+code("""por_dm["ganho"] = 100 * (1 - por_dm["erro_tuned"] / por_dm["erro_default"])
+por_dm["ganho_ens"] = 100 * (1 - por_dm["erro_tuned_ensemble"] / por_dm["erro_default"])
+por_dm["custo"] = por_dm["tempo_tuned"] / por_dm["tempo_default"]     # quantas vezes mais tempo de treino
 
-**Metadados descritivos** (usados **só** nas análises exploratórias):
-- `arquitetura`: PDMS, Monolayer ou Organoid (o `Cell Type` sem o sufixo de linhagem);
-- `hipocampal`: se o `Cell Type` traz `(Hippo)`;
-- `lote`: nov–dez/2024 ou mar/2025, pela data da gravação.
+por_ds = (por_dm.groupby("dataset")
+          .agg(Delta=("ganho", "mean"), Delta_mediana=("ganho", "median"), Delta_ens=("ganho_ens", "mean"),
+               erro_default=("erro_default", "mean"), erro_tuned=("erro_tuned", "mean"),
+               splits=("splits_default", "first"))
+          .join(meta))
+por_ds.to_csv(LIMPOS / "por_dataset.csv")
 
-**Saída gravada:** `dados/limpos/por_chip.csv`.
-
-**Como ler a saída:** nenhum chip mistura tipos de cultura nem lotes; 16 chips têm 1 sessão e 10 chips têm
-de 2 a 4. A tabela mostra os 5 chips com menor diferença.""")
-code("""limpo["lote"] = np.where(limpo["Date"].str[:4] == "2025", "mar/2025", "nov–dez/2024")
-LOTES = ["nov–dez/2024", "mar/2025"]
-
-por_chip = (limpo.groupby("Chip ID")
-            .agg(Real=("Real", "mean"), Random=("Random", "mean"),
-                 sessoes=("Real", "size"), tipo=("Cell Type", "first"), lote=("lote", "first"))
-            .reset_index())
-por_chip[["Real", "Random"]] = por_chip[["Real", "Random"]].round(6)
-por_chip["Dif"] = (por_chip["Real"] - por_chip["Random"]).round(6)   # Δ por chip, em pontos percentuais (pp)
-por_chip["arquitetura"] = por_chip["tipo"].str.replace(" (Hippo)", "", regex=False)
-por_chip["hipocampal"] = por_chip["tipo"].str.contains("Hippo", regex=False)
-por_chip.to_csv(RAIZ / "dados/limpos/por_chip.csv", index=False)
-
-d = por_chip["Dif"].to_numpy()     # vetor das 26 diferenças: é com ele que todos os testes pareados trabalham
+d = por_ds["Delta"].to_numpy()     # vetor das 142 diferenças: é com ele que os testes pareados trabalham
 n = len(d)
+verifica("8 ganhos por dataset", (por_dm.groupby("dataset").size() == len(MODELOS)).all())
+verifica("nenhum Δ exatamente zero (Wilcoxon não descarta pares)", (d != 0).all())
+display(por_ds[["problema", "divisao"]].value_counts().unstack(fill_value=0))
+print("splits por dataset:", por_ds["splits"].value_counts().sort_index().to_dict())""")
 
-verifica("26 chips, somando 45 sessões", n == 26 and por_chip["sessoes"].sum() == 45)
-verifica("nenhum chip tem mais de um tipo de cultura", (limpo.groupby("Chip ID")["Cell Type"].nunique() == 1).all())
-verifica("nenhum chip tem sessões em mais de um lote", (limpo.groupby("Chip ID")["lote"].nunique() == 1).all())
-verifica("lote coincide com o sufixo do Chip ID (_00001 = 2024, _00002 = 2025)",
-         (por_chip["Chip ID"].str.endswith("_00002") == (por_chip["lote"] == "mar/2025")).all())
-verifica("todo chip tem as duas condições (desenho pareado completo)", por_chip[["Real", "Random"]].notna().all().all())
-verifica("valores distintos de Dif não dependem da casa de arredondamento (4 a 10)",
-         len({len(np.unique((por_chip["Real"] - por_chip["Random"]).round(k))) for k in range(4, 11)}) == 1)
-
-print(por_chip["sessoes"].value_counts().sort_index().rename("chips por nº de sessões"))
-por_chip.sort_values("Dif").head()""")
+md("""**Como ler:** os 142 datasets têm pares completos e nenhum resultado imputado, então **nenhum dataset foi
+excluído**. A maioria é de classificação binária com divisão aleatória (60), mas há 39 divisões agrupadas
+ou temporais. O número de splits varia de 1 a 60 por dataset: isso muda a precisão de cada Δ, não o *n*
+(a seção 11 repete o teste só com datasets de 3 ou mais splits).""")
 
 # ---------------------------------------------------------------------------
 md("""## 4. Ficha da análise e mapa de decisão (aula 08)
 
-A aula 08 resume a escolha do teste em um **mapa**: o **desenho** escolhe a linha, e os **pressupostos**
-escolhem a coluna.
-
-| Desenho | Paramétrico | Não paramétrico | Efeito a relatar |
-|---|---|---|---|
-| 2 grupos independentes | t de Welch | Mann-Whitney | d de Cohen ou diferença com IC; A de Vargha-Delaney |
-| **2 pareados** | **t pareado** | **Wilcoxon** | **d_z ou diferença com IC; r bisserial** |
-| k grupos independentes | ANOVA de um fator | Kruskal-Wallis | η²; A para cada par |
-| k tratamentos em blocos | ANOVA em blocos | Friedman | η²; W de Kendall |
+| Desenho | Paramétrico | Não paramétrico | Efeito a relatar (aula 08) | Pós-teste |
+|---|---|---|---|---|
+| 2 grupos independentes | t de Welch | Mann-Whitney | A de Vargha-Delaney | — |
+| **2 pareados** | **t pareado** | **Wilcoxon** | **r bisserial; d_z e IC** | — |
+| k grupos independentes | ANOVA de um fator | Kruskal-Wallis | η²; A para cada par | Mann-Whitney + Holm |
+| k tratamentos em blocos | ANOVA em blocos | Friedman | η²; W de Kendall | Wilcoxon + Holm |
 
 **Roteiro de 6 passos aplicado à hipótese do protocolo:**
-1. **Quantos tratamentos?** Dois: Real e Random (k = 2).
-2. **Independentes ou blocos?** A mesma unidade (chip) tem as duas condições, então é **pareado**.
-3. **Linha do mapa:** 2 pareados. Principal = **Wilcoxon**; alternativo = **t pareado**. Os dois já estavam
-   no protocolo.
+1. **Quantos tratamentos?** Dois: default e tuned (k = 2).
+2. **Independentes ou blocos?** O mesmo dataset recebe as duas condições: **pareado** (bloco = dataset).
+3. **Linha do mapa:** 2 pareados. Principal = **Wilcoxon** (não supõe normalidade; ganhos relativos costumam
+   ter cauda longa); alternativo = **t pareado**.
 4. **Pressupostos:** normalidade das diferenças (seção 6).
-5. **Pós-teste:** não se aplica, porque k = 2.
-6. **Relato:** p-valor, efeito, IC e gráfico, na unidade original (pp).
+5. **Pós-teste:** não se aplica (k = 2).
+6. **Relato:** p-valor, r bisserial, d_z, IC95% e gráfico, em % de redução do erro.
 
-**Ficha da análise** (modelo do slide "Da base ao teste"):
-| Campo | Resposta da equipe |
+**Ficha da análise:**
+| Campo | Resposta |
 |---|---|
-| Desenho experimental e nº de tratamentos | Pareado (bloco = chip); 2 tratamentos: Real e Random |
-| Unidade de análise e repetições | Chip; n = 26 pares (45 sessões agregadas pela média) |
+| Desenho experimental e nº de tratamentos | Pareado (bloco = dataset); 2 tratamentos: default e tuned |
+| Unidade de análise e repetições | Dataset; n = 142 (splits e modelos agregados pela média) |
 | Teste principal e α | Wilcoxon pareado unilateral; α = 0,05 |
-| Teste alternativo | t pareado unilateral (paramétrico), relatado separadamente |
+| Teste alternativo | t pareado unilateral, relatado separadamente |
 | Comparação dos pares (se k ≥ 3) | Não se aplica (k = 2) |
-| Tamanho de efeito e IC ou gráfico | d_z de Cohen e r bisserial; IC95% da diferença média; gráfico de pares |
-
-**Por que Kruskal-Wallis não é o teste desta hipótese.** Kruskal-Wallis está na linha de **k grupos
-independentes**. Real e Random são medidos **no mesmo chip**, então usá-lo aqui ignoraria os blocos. É o
-erro do Exercício 2(d) da aula 08. A seção 9 roda essa análise errada de propósito, para comparar. O uso
-**correto** de ANOVA e Kruskal-Wallis nesta base aparece na seção 13, onde a pergunta (exploratória)
-compara **três arquiteturas**, e cada chip pertence a uma só.
+| Tamanho de efeito e IC ou gráfico | r bisserial e d_z; IC95% do ganho médio; Figura 1 |
 
 **Onde cada linha do mapa aparece neste notebook:**
 | Linha do mapa | Pergunta | Status | Seção |
 |---|---|---|---|
-| 2 pareados | Real supera Random? | **Protocolo** | 7 e 8 |
-| 2 grupos independentes | Δ difere entre os dois lotes de gravação? | Exploratória | 12 |
-| k grupos independentes | Δ difere entre as três arquiteturas? | Exploratória | 13 |
-| k tratamentos em blocos | Não há pergunta legítima na base: as outras colunas de acurácia não têm definição clara no README | Só demonstração com k = 2 | 9 |""")
+| 2 pareados | O ajuste reduz o erro? | **Protocolo** | 7 e 8 |
+| 2 pareados (×8, com Holm) | Para quais modelos? | Exploratória | 12 |
+| k tratamentos em blocos | Os 8 algoritmos (ajustados) diferem? | Exploratória | 13 |
+| k grupos independentes | O ganho depende do tipo de divisão (aleatória, agrupada, temporal)? | Exploratória | 14 |
+| 2 grupos independentes | O ganho difere entre datasets pequenos e grandes? | Exploratória | 15 |""")
 
 # ---------------------------------------------------------------------------
 md("""## 5. Estatística descritiva (Tabela 1 do artigo)
 
-**O que faz:** resume as 26 médias por chip, para Real, Random e para a diferença. Além de média e desvio
-padrão, traz mediana, quartis e coeficiente de variação, porque a aula 04 pede **mediana + dispersão +
-forma**, e não só a média.
+**O que faz:** resume Δ (ganho médio por dataset) e o ganho de cada modelo, com média, DP, mediana, quartis,
+mínimo e máximo (aula 04: **centro + dispersão + forma**).
 
-**Unidades:** Real e Random em **%** (acurácia). Desvios e diferenças em **pp** (pontos percentuais).
-Uma diferença de 30% para 40% é de 10 pp.
+**Unidade:** % de redução do erro em relação ao default.""")
+code("""def resumo_desc(s):
+    return pd.Series({"n": s.size, "média": s.mean(), "DP": s.std(ddof=1), "mediana": s.median(),
+                      "Q1": s.quantile(.25), "Q3": s.quantile(.75), "mín": s.min(), "máx": s.max(),
+                      "% > 0": 100 * (s > 0).mean()})
 
-**Como ler:**
-- **Acaso** com 10 dígitos é 10%. O controle Random fica perto disso (~11,5%) e com pouca dispersão.
-- **Real** tem média ~44% e dispersão bem maior entre chips (DP ~10 pp).
-- **Todos os 26 chips** têm Real > Random. A menor diferença é 18,7 pp.
-- Na linha `Dif`, a média (32,6) é maior que a mediana (27,4). É um primeiro sinal de **assimetria**,
-  investigada na próxima seção.""")
-code("""desc = por_chip[["Real", "Random", "Dif"]].agg(
-    ["count", "mean", "std", "median", lambda s: s.quantile(.25), lambda s: s.quantile(.75), "min", "max"]).T
-desc.columns = ["n", "média", "DP", "mediana", "Q1", "Q3", "mín", "máx"]
-desc["IQR"] = desc["Q3"] - desc["Q1"]
-desc["CV (%)"] = 100 * desc["DP"] / desc["média"]
-display(desc.round(2))
+tab1 = pd.concat({"Δ (média dos 8 modelos)": resumo_desc(por_ds["Delta"])}, axis=1).T
+tab_modelos = por_dm.groupby("modelo")["ganho"].apply(resumo_desc).unstack().sort_values("mediana", ascending=False)
+display(tab1.round(2))
+print("Ganho por modelo (% de redução do erro; n = 142 datasets cada):")
+display(tab_modelos.round(2))""")
 
-confere("média Real (%)", desc.loc["Real", "média"], 44.07, 0.005)
-confere("DP Real (pp)", desc.loc["Real", "DP"], 10.32, 0.005)
-confere("média Random (%)", desc.loc["Random", "média"], 11.47, 0.005)
-confere("DP Random (pp)", desc.loc["Random", "DP"], 1.04, 0.005)
-confere("chips com Real > Random", (d > 0).sum(), 26, 0)""")
+md("""**Como ler:**
+- Em média, o ajuste reduziu o erro em **4,11%** do valor padrão (DP 4,86 pp). A **mediana é 2,73%**: a
+  distribuição tem cauda à direita (alguns datasets com ganho de 10% a 32%).
+- **136 de 142 datasets (95,8%)** têm Δ > 0. O pior caso é −1,88% (o ajuste piorou um pouco).
+- Por modelo, o ganho mediano vai de **3,11% (RealMLP)** e 2,36% (LightGBM) a **0,46% (CatBoost)**. Os
+  padrões do CatBoost já são bem calibrados, e ajustá-lo rende pouco. Entre 68% e 87% dos datasets
+  melhoram, conforme o modelo.
+- **Média > mediana em todos os modelos:** poucos datasets com ganho muito alto puxam a média (TabM chega a
+  99,8% num dataset em que o padrão falhou). É mais um motivo para o Wilcoxon como teste principal.""")
 
 # ---------------------------------------------------------------------------
 md("""## 6. Pressupostos: as diferenças são normais?
 
-**Por que importa:** o **t pareado** supõe que as diferenças por chip têm distribuição aproximadamente
-normal. Quando isso falha (assimetria ou outliers), as aulas 07 e 08 recomendam o **Wilcoxon pareado**, que
-trabalha com os **postos** (a ordem) das diferenças em vez dos valores.
+O **t pareado** supõe Δ aproximadamente normal. Shapiro-Wilk (H0 = normal), assimetria, regra de Tukey
+para outliers (Q1 − 1,5·IQR; Q3 + 1,5·IQR), histograma e gráfico Q-Q.
 
-**O que faz:**
-- **Shapiro-Wilk:** testa H0 = "as diferenças são normais". Um *p* pequeno indica normalidade violada.
-- **Assimetria (skew):** 0 é simétrico; valores positivos indicam cauda para a direita.
-- **Regra de Tukey (aula 04):** aponta outliers fora de Q1 − 1,5·IQR e Q3 + 1,5·IQR.
-- **Histograma** e **gráfico Q-Q:** se os pontos seguem a reta, a distribuição é normal.
-
-**Como ler:** Shapiro p ≈ 0,0005 < 0,05, então a **normalidade foi violada**. Não há outlier isolado pela
-regra de Tukey: o problema não é um ponto extremo, é a **forma**. O histograma mostra que as diferenças
-formam **dois grupos** (~19–33 pp e ~43–57 pp); isso é investigado na seção 12.
-
-**Consequência para a escolha do teste:** pareado com normalidade violada leva ao Wilcoxon, que é o teste
-principal do protocolo. O t pareado continua sendo relatado como alternativo, como pede a aula 08 ("relate
-os dois resultados, mesmo se discordarem").""")
+**Nota da aula 08:** com n grande, o Shapiro rejeita até desvios pequenos, e o t pareado fica mais robusto
+(teorema central do limite). Por isso a decisão não depende só do *p* do Shapiro: olhamos também a forma.""")
 code("""sw = stats.shapiro(d)
-registra("6", "Shapiro-Wilk nas diferenças", "pressuposto", sw.pvalue)
+registra("6", "Shapiro-Wilk em Δ", "pressuposto", sw.pvalue)
 q1, q3 = np.percentile(d, [25, 75]); iqr = q3 - q1
 fora = d[(d < q1 - 1.5 * iqr) | (d > q3 + 1.5 * iqr)]
-print(f"Shapiro-Wilk nas diferenças: W = {sw.statistic:.3f}, p = {sw.pvalue:.4f}  ->  "
+print(f"Shapiro-Wilk: W = {sw.statistic:.3f}, p = {sw.pvalue:.2e} -> "
       f"{'normalidade violada' if sw.pvalue <= ALPHA else 'normalidade não rejeitada'}")
 print(f"assimetria = {stats.skew(d):.2f}")
-print(f"regra de Tukey: limites [{q1 - 1.5 * iqr:.1f}; {q3 + 1.5 * iqr:.1f}] pp -> {len(fora)} outlier(s)")
+print(f"regra de Tukey: limites [{q1 - 1.5 * iqr:.2f}; {q3 + 1.5 * iqr:.2f}] % -> {len(fora)} outlier(s): {np.sort(fora).round(1).tolist()}")
 
 fig, ax = plt.subplots(1, 2, figsize=(9, 3.2))
-ax[0].hist(d, bins=10, edgecolor="k")
-ax[0].set_xlabel("Real − Random (pp)"); ax[0].set_ylabel("chips"); ax[0].set_title("Histograma das diferenças")
-stats.probplot(d, plot=ax[1]); ax[1].set_title("Q-Q das diferenças")
-ax[1].set_xlabel("Quantis teóricos (normal)"); ax[1].set_ylabel("Diferenças observadas (pp)")
+ax[0].hist(d, bins=30, edgecolor="k"); ax[0].axvline(0, color="r", ls="--", lw=0.8)
+ax[0].set_xlabel("Δ: redução média do erro (%)"); ax[0].set_ylabel("datasets"); ax[0].set_title("Histograma de Δ")
+stats.probplot(d, plot=ax[1]); ax[1].set_title("Q-Q de Δ")
+ax[1].set_xlabel("Quantis teóricos (normal)"); ax[1].set_ylabel("Δ observado (%)")
 plt.tight_layout(); plt.show()""")
+
+md("""**Como ler:** Shapiro p ≈ 3×10⁻¹⁵, assimetria 2,99 e 13 outliers pela regra de Tukey, **todos do lado
+positivo** (ganhos de 11% a 32%). O Q-Q curva para cima na ponta direita. A **normalidade foi violada pela
+forma**, não por um ponto isolado, e não seria só efeito do n grande.
+
+**Consequência:** pareado com normalidade violada leva ao **Wilcoxon** (principal). O t pareado continua
+como alternativo; com n = 142 ele é razoavelmente robusto à assimetria, mas a média fica puxada pela cauda.
+Os outliers **não são excluídos**: são datasets reais em que o ajuste ajudou muito.""")
 
 # ---------------------------------------------------------------------------
 md("""## 7. Teste principal: Wilcoxon pareado unilateral
 
-**Por que este teste:** o desenho é **pareado** e as diferenças **não são normais** (seção 6). É a linha
-"2 pareados", coluna não paramétrica, do mapa. É **unilateral** (`alternative="greater"`) porque H1 é
-Real > Random.
+**Por que este teste:** desenho pareado e Δ não normal (seção 6): linha "2 pareados", coluna não
+paramétrica. Unilateral (`alternative="greater"`) porque H1 é "o ajuste reduz o erro".
 
-**Como funciona:** ordena as diferenças |Δ| do menor para o maior e dá postos 1, 2, …, 26. Diferenças
-empatadas recebem a média dos postos. **W** é a soma dos postos das diferenças **positivas**. Se H0 fosse
-verdadeira, cada diferença teria a mesma chance de ser positiva ou negativa, e W ficaria perto de 175,5
-(metade do máximo, 351).
+**Como funciona:** ordena |Δ| e dá postos 1 a 142; **W** = soma dos postos dos Δ positivos. Sob H0, W
+ficaria perto da metade do máximo (n(n+1)/4 = 5 076,5).
 
-**O que o teste compara:** postos comparam **posições**, não médias (aula 08). A H0 do protocolo está
-escrita com μΔ, que é a notação da disciplina; o Wilcoxon testa, a rigor, se as diferenças estão centradas
-em zero. A média entra pelo t pareado e pelo IC (seção 8).
+**p-valor exato:** a função `wilcoxon_exato` (adaptada do trabalho anterior) calcula a distribuição exata de
+W sob H0, em que cada um dos 2¹⁴² padrões de sinais é igualmente provável, e soma a probabilidade de
+W ≥ observado. Ela trabalha com probabilidades em vez de contagens, porque 2¹¹³⁶ (variante da seção 11)
+não cabe num número de ponto flutuante. Ela é conferida contra o SciPy em amostras
+pequenas. O p assintótico (aproximação normal) também é mostrado.
 
-**Dois jeitos de obter o p-valor, e por que mostramos os dois:**
-- **Exato (permutação dos sinais):** sob H0, cada um dos 2²⁶ padrões de sinais é igualmente provável. O
-  p-valor é a fração de padrões com W ≥ observado. A função `wilcoxon_exato` conta isso sem aproximação e
-  **continua válida com empates**, porque usa os postos realmente observados. Como as 26 diferenças são
-  positivas, só 1 padrão em 2²⁶ chega a W = 351: p = 1/2²⁶ ≈ 1,5×10⁻⁸.
-- **Aproximação normal (assintótico):** é o que o SciPy usa por padrão quando há empates e n > 13. Dá
-  p ≈ 4,14×10⁻⁶. É **conservadora** aqui: a normal descreve mal a ponta extrema da distribuição.
-
-**Armadilha encontrada na revisão.** Há **três** pares de chips empatados (22,7; 26,8; 30,7 pp). Sem o
-arredondamento da seção 3, o ruído de ponto flutuante desfazia parte desses empates, e o SciPy escolhia
-um método ou outro conforme a forma de passar os dados. Por isso este notebook (i) arredonda as
-diferenças, (ii) passa o vetor `d` já calculado e (iii) declara o método explicitamente, sem depender do
-`method="auto"`.
-
-**O que escrever no artigo:** *"W = 351; p < 0,001"*. Os dois p-valores levam à mesma decisão, e nenhum
-deles deve ser lido com 3 algarismos de precisão. O rascunho traz p = 0,00000415, que **não** é o
-arredondamento correto do valor assintótico (4,14×10⁻⁶): a checagem abaixo acusa essa divergência.
-
-**Tamanho de efeito do Wilcoxon (aula 08): r bisserial.** É (soma dos postos positivos − soma dos
-negativos) / soma total. Vai de −1 a +1. Aqui r = 1,00, o **teto**: todos os chips favorecem Real. Por
-estar no teto, r diz que o efeito é consistente, mas não diz o tamanho; para isso servem a diferença em pp
-e o d_z (seção 8).""")
+**Efeito (aula 08): r bisserial** = (soma dos postos positivos − soma dos negativos) / soma total, de −1 a +1.""")
 code("""def wilcoxon_exato(dif):
-    '''Wilcoxon pareado unilateral (H1: diferenças > 0) com p-valor exato por permutação dos sinais.
-
-    Conta, entre os 2^n padrões de sinais igualmente prováveis sob H0, quantos dão soma de postos
-    positivos >= a observada. Usa os postos médios observados, então vale com empates.
-    '''
-    dif = np.asarray(dif, dtype=float)
-    dif = dif[dif != 0]                                   # zeros saem, como no método de Wilcoxon
+    '''Wilcoxon pareado unilateral (H1: diferenças > 0), p-valor exato por permutação dos sinais.
+    Usa os postos médios observados, então vale com empates.'''
+    dif = np.asarray(dif, dtype=float); dif = dif[dif != 0]
     postos2 = np.rint(2 * stats.rankdata(np.abs(dif))).astype(int)   # dobro dos postos: inteiros
     w2 = int(postos2[dif > 0].sum()); total = int(postos2.sum())
-    contagem = np.zeros(total + 1); contagem[0] = 1       # contagem[s] = nº de padrões com soma s
+    # prob[s] = P(soma dos postos positivos = s) sob H0. Cada posto entra com sinal + ou − com chance 1/2.
+    # Trabalhar com probabilidades (e não com contagens de 2^n padrões) evita estouro do float com n grande.
+    prob = np.zeros(total + 1); prob[0] = 1.0
     for k in postos2:
-        contagem[k:] = contagem[k:] + contagem[:total + 1 - k]
-    return w2 / 2, contagem[w2:].sum() / contagem.sum()
+        prob[k:] = (prob[k:] + prob[:total + 1 - k]) / 2
+        prob[:k] = prob[:k] / 2
+    return w2 / 2, prob[w2:].sum()
 
 def r_bisserial(dif):
-    '''Tamanho de efeito do Wilcoxon (apêndice da aula 08).'''
     dif = np.asarray(dif, dtype=float); r = stats.rankdata(np.abs(dif))
     zeros = r[dif == 0].sum() / 2
     mais, menos = r[dif > 0].sum() + zeros, r[dif < 0].sum() + zeros
     return (mais - menos) / (mais + menos)
 
-# A função exata confere com o SciPy? (a) sem empates; (b) com empates, contra a enumeração completa
-teste_a = np.unique(d)[:10] - 28.123                     # valores distintos: sem empates
-teste_b = np.sort(d)[:12] - 25                            # contém os empates 22,7 e 26,8
-ref_a = stats.wilcoxon(teste_a, alternative="greater", method="exact")
-ref_b = stats.wilcoxon(teste_b, alternative="greater", method=stats.PermutationMethod(n_resamples=2**12))
-verifica("wilcoxon_exato = SciPy exato (amostra sem empates)", np.isclose(wilcoxon_exato(teste_a)[1], ref_a.pvalue))
-verifica("wilcoxon_exato = SciPy por enumeração (amostra com empates)", np.isclose(wilcoxon_exato(teste_b)[1], ref_b.pvalue))
+amostra = np.sort(d)[::14][:10] - np.median(d)            # 10 valores reais, centrados: sem empates
+verifica("wilcoxon_exato = SciPy exato (amostra pequena)",
+         np.isclose(wilcoxon_exato(amostra)[1], stats.wilcoxon(amostra, alternative="greater", method="exact").pvalue))
 
 W, p_exato = wilcoxon_exato(d)
 w_assint = stats.wilcoxon(d, alternative="greater", method="asymptotic", correction=False)
-p_sinais = stats.binomtest(int((d > 0).sum()), n, 0.5, alternative="greater").pvalue
 r_b = r_bisserial(d)
-valores, contagens = np.unique(np.abs(d), return_counts=True)
-
-print(f"n = {n} chips (pares) | empates em |Δ|: {valores[contagens > 1].tolist()} pp")
-print(f"W (soma dos postos positivos) = {W:.0f}  (máximo possível = n(n+1)/2 = {n * (n + 1) // 2})")
-print(f"p exato (permutação dos sinais) = {p_exato:.3e}   (1/2^26 = {1 / 2**26:.3e})")
-print(f"p assintótico (aprox. normal)   = {w_assint.pvalue:.3e}   (z = {w_assint.zstatistic:.2f})")
+print(f"n = {n} datasets | Δ > 0 em {(d > 0).sum()} | Δ < 0 em {(d < 0).sum()}")
+print(f"W = {W:.0f} (máximo = {n * (n + 1) // 2}; esperado sob H0 = {n * (n + 1) / 4:.1f})")
+print(f"p exato = {p_exato:.2e} | p assintótico = {w_assint.pvalue:.2e} (z = {w_assint.zstatistic:.2f})")
 print(f"r bisserial = {r_b:.2f}")
-print(f"Decisão (α = {ALPHA}): {decisao(p_exato)} pelo exato; {decisao(w_assint.pvalue)} pelo assintótico")
+print(f"Decisão (α = {ALPHA}): {decisao(p_exato)}")
+registra("7", "Wilcoxon pareado unilateral (tuned × default)", "protocolo: principal", p_exato)
+verifica("W da função exata = W do SciPy", np.isclose(w_assint.statistic, W))
+verifica("p exato e assintótico levam à mesma decisão", decisao(p_exato) == decisao(w_assint.pvalue))""")
 
-registra("7", "Wilcoxon pareado unilateral", "protocolo: principal", p_exato)
-verifica("W do SciPy = W da função exata", w_assint.statistic == W)
-verifica("todas as diferenças positivas, logo W é o máximo n(n+1)/2", W == n * (n + 1) / 2)
-verifica("p exato = 1/2^26 = p do teste dos sinais", np.isclose(p_exato, 2.0**-n) and np.isclose(p_exato, p_sinais))
-verifica("p assintótico é mais conservador que o exato", w_assint.pvalue > p_exato)
-confere("W de Wilcoxon", W, 351, 0)
-confere("p assintótico citado no rascunho", w_assint.pvalue, 4.15e-6, 0.005e-6)""")
+md("""**Como ler:**
+- W = 10 023, perto do máximo (10 153) e muito acima do esperado sob H0 (5 076,5). Só 6 dos 142 datasets
+  têm Δ < 0, e com |Δ| pequeno (postos baixos).
+- p exato ≈ 1×10⁻³⁵ e p assintótico ≈ 4×10⁻²⁴. Os dois são tão pequenos que a diferença entre eles não tem
+  importância prática; a aproximação normal descreve mal a ponta extrema. **No artigo: "W = 10 023;
+  p < 0,001".**
+- **r bisserial = 0,97:** quase toda a soma dos postos está do lado do ganho. O efeito é **consistente**
+  entre datasets.
+- **Decisão: rejeita-se H0** (α = 0,05). Nesta base, o ajuste de hiperparâmetros reduziu o erro de teste
+  em relação ao padrão.""")
 
 # ---------------------------------------------------------------------------
-md("""## 8. Teste alternativo paramétrico: t pareado, d_z e IC95%
+md("""## 8. Teste alternativo: t pareado, d_z, IC95% e poder
 
-**Por que rodar:** o protocolo definiu o t pareado como teste **alternativo**, para ver se a conclusão
-depende da escolha do teste. Ele é relatado **separadamente** e **não substitui** o Wilcoxon. Trocar de
-teste depois de ver o p-valor seria p-hacking (aulas 06 e 08).
+**Fórmulas** (aula 07), calculadas à mão e conferidas com o SciPy:
+- d̄ = média de Δ; s_d = DP de Δ; EP = s_d / √n; **t** = d̄ / EP, gl = n − 1
+- **IC95%** = d̄ ± t₀,₀₂₅;gl × EP
+- **d_z** = d̄ / s_d (Cohen: 0,2 pequeno, 0,5 médio, 0,8 grande)
 
-**Fórmulas** (formulário da aula 07, teste pareado), calculadas à mão e conferidas com o SciPy:
-- Diferença média: d̄ = média de Δ. Desvio das diferenças: s_d. Erro padrão: EP = s_d / √n
-- **t** = d̄ / EP, com gl = n − 1 = 25
-- **IC95%** = d̄ ± t₀,₀₂₅;₂₅ × EP, com t crítico de 2,060 (IC é sempre bilateral)
-- **d_z de Cohen** = d̄ / s_d. Referências de Cohen: 0,2 pequeno, 0,5 médio, 0,8 grande.
+**Bootstrap (verificação):** IC BCa com 9 999 reamostras dos datasets, sem supor normalidade.
 
-**Como ler:**
-- t(25) = 14,91, p ≈ 3×10⁻¹⁴. **Os dois testes concordam: rejeita-se H0.** No artigo, "p < 0,001".
-- Em média, a acurácia Real supera o controle em **32,6 pp**, com IC95% de **28,1 a 37,1 pp**.
-- **d_z = 2,92** é um efeito muito grande: a diferença média equivale a quase 3 desvios padrão das
-  diferenças.
-
-**O IC vale mesmo sem normalidade?** O IC pelo t supõe diferenças normais, e essa suposição falhou. Para
-checar, o código calcula um **IC por bootstrap** (reamostra os 26 chips com reposição, 9 999 vezes,
-semente 2026), que não supõe normalidade. Ele dá praticamente o mesmo intervalo. O IC do artigo continua
-sendo o do protocolo (t de Student); o bootstrap é só uma verificação de robustez.
-
-**Teste de permutação (aula 06), versão pareada.** Sob H0, o sinal de cada diferença é arbitrário.
-Sorteamos os sinais 100 000 vezes e contamos quantas vezes a média sorteada alcança a observada: nenhuma.
-Não poderia ser diferente: como todas as diferenças são positivas, só o padrão "todos positivos" (1 em
-2²⁶) chega lá. É o mesmo p exato da seção 7, obtido por outro caminho.
-
-**Ressalva sobre a média.** A diferença média (32,6 pp) cai **entre** os dois grupos do histograma e não
-descreve bem nenhum deles (seção 12). Ela responde à pergunta do protocolo, mas não é um "valor típico".""")
-code("""media_d, dp_d = d.mean(), d.std(ddof=1)        # ddof=1: desvio padrão amostral (divide por n-1)
-ep = dp_d / np.sqrt(n)                          # erro padrão da diferença média
+**Poder (aula 06, "dimensionamento amostral").** Com o n disponível, qual é o **menor efeito** que o teste
+detecta com 80% de poder? Comparamos com o n = 26 da base anterior. É isso que justifica a troca de base
+pedida pelo professor. Não calculamos o "poder observado" (com o efeito estimado), que não acrescenta
+informação ao p-valor.""")
+code("""media_d, dp_d = d.mean(), d.std(ddof=1)
+ep = dp_d / np.sqrt(n); gl = n - 1
 t_manual = media_d / ep
-gl = n - 1
-p_t_manual = stats.t.sf(t_manual, gl)           # unilateral: área à direita de t
-tcrit = stats.t.ppf(0.975, gl)                  # t crítico bilateral 95%
+tcrit = stats.t.ppf(0.975, gl)
 ic = (media_d - tcrit * ep, media_d + tcrit * ep)
-dz = media_d / dp_d                             # d_z de Cohen (pareado)
+dz = media_d / dp_d
 
-t_par = stats.ttest_rel(por_chip["Real"], por_chip["Random"], alternative="greater")
-ic_scipy = stats.ttest_rel(por_chip["Real"], por_chip["Random"]).confidence_interval(0.95)
-registra("8", "t pareado unilateral", "protocolo: alternativo", t_par.pvalue)
-
-print(f"diferença média = {media_d:.2f} pp | DP = {dp_d:.2f} | EP = {ep:.2f} | t_crit = {tcrit:.3f}")
-print(f"t pareado: t = {t_manual:.2f}, gl = {gl}, p = {t_par.pvalue:.2e}  ->  {decisao(t_par.pvalue)}")
-print(f"IC95% (t de Student) = [{ic[0]:.2f}; {ic[1]:.2f}] pp | d_z = {dz:.2f}")
+# Δ já é a diferença dentro do par (em % do erro default), então o t pareado é o t de uma amostra em Δ contra 0
+t_um = stats.ttest_1samp(d, 0, alternative="greater")
+ic_scipy = stats.ttest_1samp(d, 0).confidence_interval(0.95)
+registra("8", "t pareado unilateral (tuned × default)", "protocolo: alternativo", t_um.pvalue)
+print(f"Δ médio = {media_d:.2f}% | DP = {dp_d:.2f} | EP = {ep:.2f} | t_crit = {tcrit:.3f}")
+print(f"t pareado: t({gl}) = {t_manual:.2f}, p = {t_um.pvalue:.2e} -> {decisao(t_um.pvalue)}")
+print(f"IC95% (t) = [{ic[0]:.2f}; {ic[1]:.2f}] % | d_z = {dz:.2f}")
 
 boot = stats.bootstrap((d,), np.mean, n_resamples=9999, confidence_level=0.95, method="BCa",
                        rng=np.random.default_rng(SEMENTE))
-print(f"IC95% (bootstrap BCa, sem supor normalidade) = [{boot.confidence_interval.low:.2f}; {boot.confidence_interval.high:.2f}] pp")
+print(f"IC95% (bootstrap BCa) = [{boot.confidence_interval.low:.2f}; {boot.confidence_interval.high:.2f}] %")
 
-rng = np.random.default_rng(SEMENTE)
-N_PERM = 100_000
-medias_perm = (rng.choice([-1.0, 1.0], size=(N_PERM, n)) * d).mean(axis=1)
-n_extremos = int((medias_perm >= media_d - 1e-12).sum())
-print(f"permutação dos sinais: {n_extremos} de {N_PERM} sorteios com média >= {media_d:.2f} pp "
-      f"(p estimado <= {(n_extremos + 1) / (N_PERM + 1):.0e}; valor exato = 1/2^26 = {2.0**-n:.1e})")
+poder = TTestPower()
+mde = {nn: poder.solve_power(nobs=nn, alpha=ALPHA, power=0.8, alternative="larger") for nn in [14, 26, 51, n]}
+print("Menor d_z detectável com 80% de poder (t pareado unilateral, α = 0,05):")
+for nn, e in mde.items():
+    rotulo = {14: "exemplo Demšar (aula 08)", 26: "base anterior (chips)", 51: "TabArena", n: "BeyondArena (esta base)"}[nn]
+    print(f"   n = {nn:>3} ({rotulo}): d_z ≥ {e:.2f}")
+print(f"Poder deste n para um efeito pequeno (d_z = 0,2): {poder.power(effect_size=0.2, nobs=n, alpha=ALPHA, alternative='larger'):.2f}")
 
-verifica("t manual (fórmula da aula 07) = SciPy", np.isclose(t_manual, t_par.statistic) and t_par.df == gl)
-verifica("p do t manual = SciPy", np.isclose(p_t_manual, t_par.pvalue))
+verifica("t manual = SciPy", np.isclose(t_manual, t_um.statistic) and t_um.df == gl)
 verifica("IC95% manual = SciPy", np.allclose(ic, [ic_scipy.low, ic_scipy.high]))
 verifica("d_z = t / raiz(n)", np.isclose(dz, t_manual / np.sqrt(n)))
-verifica("IC por bootstrap difere do IC pelo t em menos de 1 pp em cada limite",
-         abs(boot.confidence_interval.low - ic[0]) < 1 and abs(boot.confidence_interval.high - ic[1]) < 1)
-verifica("Wilcoxon e t pareado levam à mesma decisão", decisao(p_exato) == decisao(t_par.pvalue) == decisao(w_assint.pvalue))
-confere("diferença média (pp)", media_d, 32.60, 0.005)
-confere("IC95% inferior", ic[0], 28.10, 0.005)
-confere("IC95% superior", ic[1], 37.10, 0.005)
-confere("d_z de Cohen", dz, 2.92, 0.005)""")
+verifica("Wilcoxon e t pareado levam à mesma decisão", decisao(p_exato) == decisao(t_um.pvalue))""")
+
+md("""**Como ler:**
+- **t(141) = 10,06; p ≈ 1×10⁻¹⁸.** Os dois testes do protocolo concordam: rejeita-se H0.
+- **Ganho médio de 4,11% [IC95% 3,30; 4,91].** O bootstrap dá [3,45; 5,09], quase igual, então o IC pelo t
+  não depende da normalidade aqui.
+- **d_z = 0,84:** efeito grande pelas faixas de Cohen. Mas "grande" em d_z quer dizer **consistente** (a
+  diferença média é quase 1 DP das diferenças), não que o ganho seja grande em valor absoluto: reduzir o
+  erro em ~3–4% é **modesto**. A seção 12 põe isso ao lado do custo.
+- **Poder:** com n = 142, o teste detecta efeitos a partir de d_z ≈ 0,21 (pequeno) com 80% de poder. Com
+  os 26 chips da base anterior, só a partir de 0,50 (médio); com as 14 bases do exemplo de Demšar, 0,70. É
+  esse ganho de sensibilidade que a base maior traz. Para d_z = 0,2 exatamente, o poder seria 0,77.""")
 
 # ---------------------------------------------------------------------------
-md("""## 9. Comparativo: o mapa de decisão inteiro aplicado a Real × Random
+md("""## 9. Comparativo: o mapa de decisão com e sem blocos
 
-> **Demonstração de método, não teste de hipótese nova.** Os mesmos 26 pares são analisados pelas quatro
-> linhas do mapa da aula 08. Só a linha "2 pareados" corresponde ao desenho; as outras entram para mostrar
-> o que acontece quando se escolhe a linha errada, como nos Exercícios 1(d) da aula 07 e 2(d) da aula 08.
-> Nenhum destes resultados extras vai para o artigo como evidência.
+> **Demonstração de método, não hipótese nova.** É o experimento das aulas 07 e 08 ("ignora os blocos:
+> F = 0,06, p = 0,98; em blocos: F = 4,45, p = 0,009") repetido com estes dados.
 
-**O que cada linha faz com os dados:**
-| Linha | Testes | O que ignora |
+Aqui usamos o **erro bruto** médio de cada dataset (média dos 8 modelos), em default e em tuned. Os erros
+variam **ordens de grandeza** entre datasets (RMSE de um alvo em milhares × 1 − AUC perto de zero). Essa é
+a "variação entre blocos" da aula 07, levada ao extremo:
+| Linha | Testes | Trata os datasets como... |
 |---|---|---|
-| 2 independentes | Welch, Mann-Whitney | O pareamento: trata Real e Random como chips diferentes |
-| **2 pareados** | **t pareado, Wilcoxon** | **Nada: é o desenho real** |
-| k independentes (k = 2) | ANOVA de um fator, Kruskal-Wallis | O pareamento. Com k = 2, a ANOVA equivale ao t de Student (F = t²) e o Kruskal-Wallis equivale ao Mann-Whitney bilateral |
-| k em blocos (k = 2) | ANOVA em blocos, teste dos sinais | Nada. Com k = 2, a ANOVA em blocos equivale ao t pareado (F = t²) e o Friedman se reduz ao teste dos sinais |
-
-O SciPy exige k ≥ 3 no `friedmanchisquare`, por isso a última linha usa o teste dos sinais, que é o caso
-k = 2 do Friedman. ANOVA e Kruskal-Wallis testam "há diferença" (bilateral), sem direção.
-
-**Como ler a tabela:**
-- **Todos rejeitam H0.** O efeito é tão grande (nenhum chip tem Real abaixo de qualquer Random) que nem a
-  análise errada o esconde. Nos exemplos das aulas, ignorar os blocos transformava p = 0,0001 em p = 0,22;
-  aqui isso não acontece.
-- **Então o pareamento não importa?** Importa para a **validade**, não para o poder. As duas medidas saem
-  da **mesma gravação**; tratá-las como independentes violaria o pressuposto de independência (aula 08:
-  "o que não muda: exige independência entre amostras").
-- **Achado honesto:** aqui o pareamento **não reduz** o erro padrão. Na aula 07, subtrair dentro do bloco
-  cancelava a variação entre *runners*. Nesta base, o EP pareado (2,19) é até um pouco **maior** que o de
-  Welch (2,03), porque Real e Random têm correlação **negativa** entre chips (r = −0,77). Essa
-  correlação vem sobretudo dos lotes (seção 12): o lote com Real mais alto tem Random mais baixo. Dentro
-  dos lotes ela não tem sinal consistente (+0,44 e −0,57). É a situação "variação entre blocos
-  desprezível" das diretrizes da aula 07: o controle Random é quase constante, então não há ruído de
-  bloco para cancelar.""")
-code("""R, Q = por_chip["Real"].to_numpy(), por_chip["Random"].to_numpy()
-
-welch = stats.ttest_ind(R, Q, equal_var=False, alternative="greater")
-mw = stats.mannwhitneyu(R, Q, alternative="greater")
-anova2 = stats.f_oneway(R, Q)
-kw2 = stats.kruskal(R, Q)
-longo = (por_chip.rename(columns={"Chip ID": "chip"})
-         .melt(id_vars="chip", value_vars=["Real", "Random"], var_name="condicao", value_name="acuracia"))
-tab_blocos = anova_lm(ols("acuracia ~ C(condicao) + C(chip)", data=longo).fit(), typ=2)
-f_blocos, p_blocos = tab_blocos.loc["C(condicao)", ["F", "PR(>F)"]]
+| 2 independentes | Welch, Mann-Whitney | amostras diferentes em default e tuned (errado) |
+| 2 pareados | t pareado, Wilcoxon | blocos (certo) |
+| k = 2 independentes | ANOVA de um fator | amostras diferentes (errado) |
+| k = 2 em blocos | ANOVA em blocos | blocos (certo) |""")
+code("""A, B = por_ds["erro_default"].to_numpy(), por_ds["erro_tuned"].to_numpy()
+welch = stats.ttest_ind(A, B, equal_var=False, alternative="greater")
+mw = stats.mannwhitneyu(A, B, alternative="greater")
+tp = stats.ttest_rel(A, B, alternative="greater")
+wx = stats.wilcoxon(A - B, alternative="greater", method="asymptotic")
+an1 = stats.f_oneway(A, B)
+longo = pd.DataFrame({"dataset": np.tile(por_ds.index, 2), "variante": np.repeat(["default", "tuned"], n),
+                      "erro": np.concatenate([A, B])})
+tab_bl = anova_lm(ols("erro ~ C(variante) + C(dataset)", data=longo).fit(), typ=2)
+f_bl, p_bl = tab_bl.loc["C(variante)", ["F", "PR(>F)"]]
 
 mapa = pd.DataFrame([
-    ("2 independentes", "t de Welch", "paramétrico", "não", f"t({welch.df:.1f}) = {welch.statistic:.2f}", welch.pvalue),
-    ("2 independentes", "Mann-Whitney", "não paramétrico", "não", f"U = {mw.statistic:.0f}", mw.pvalue),
-    ("2 pareados", "t pareado  [alternativo do protocolo]", "paramétrico", "SIM", f"t({gl}) = {t_par.statistic:.2f}", t_par.pvalue),
-    ("2 pareados", "Wilcoxon  [principal do protocolo]", "não paramétrico", "SIM", f"W = {W:.0f}", p_exato),
-    ("k independentes (k=2)", "ANOVA de um fator", "paramétrico", "não", f"F(1; {2 * n - 2}) = {anova2.statistic:.1f}", anova2.pvalue),
-    ("k independentes (k=2)", "Kruskal-Wallis", "não paramétrico", "não", f"H = {kw2.statistic:.2f}", kw2.pvalue),
-    ("k em blocos (k=2)", "ANOVA em blocos", "paramétrico", "SIM", f"F(1; {gl}) = {f_blocos:.1f}", p_blocos),
-    ("k em blocos (k=2)", "teste dos sinais (Friedman com k=2)", "não paramétrico", "SIM", f"{(d > 0).sum()}/{n} positivos", p_sinais),
-], columns=["linha do mapa", "teste", "tipo", "respeita o pareamento?", "estatística", "p"])
-mapa["decisão (α=0,05)"] = mapa["p"].map(decisao)
-for _, linha in mapa.iterrows():
-    if "protocolo" not in linha["teste"]:
-        registra("9", linha["teste"] + " em Real × Random", "demonstração do mapa", linha["p"])
-display(mapa.style.format({"p": "{:.1e}"}).hide(axis="index"))
+    ("2 independentes", "t de Welch", "não", f"t = {welch.statistic:.2f}", welch.pvalue),
+    ("2 independentes", "Mann-Whitney", "não", f"U = {mw.statistic:.0f}", mw.pvalue),
+    ("2 pareados", "t pareado", "SIM", f"t({n - 1}) = {tp.statistic:.2f}", tp.pvalue),
+    ("2 pareados", "Wilcoxon", "SIM", f"W = {wx.statistic:.0f}", wx.pvalue),
+    ("k = 2 independentes", "ANOVA de um fator", "não", f"F(1; {2 * n - 2}) = {an1.statistic:.3f}", an1.pvalue),
+    ("k = 2 em blocos", "ANOVA em blocos", "SIM", f"F(1; {n - 1}) = {f_bl:.2f}", p_bl),
+], columns=["linha do mapa", "teste", "respeita o bloco?", "estatística", "p"])
+mapa["decisão"] = mapa["p"].map(decisao)
+for _, l in mapa.iterrows():
+    registra("9", l["teste"] + " no erro bruto", "demonstração do mapa", l["p"])
+display(mapa.style.format({"p": "{:.2e}"}).hide(axis="index"))
+print(f"erro bruto médio por dataset: de {A.min():.4f} a {A.max():.1f} (razão máx/mín ≈ {A.max() / A.min():.0e})")
+ss = tab_bl["sum_sq"]
+print(f"ANOVA em blocos: {100 * ss['C(dataset)'] / ss.sum():.4f}% da variação total é entre datasets (blocos); "
+      f"{100 * ss['C(variante)'] / ss.sum():.6f}% é do tratamento")
+verifica("ANOVA em blocos com k = 2: F = t² do t pareado", np.isclose(f_bl, tp.statistic**2))""")
 
-ep_welch = np.sqrt(R.var(ddof=1) / n + Q.var(ddof=1) / n)
-print(f"EP da diferença: pareado = {ep:.2f} pp | independente (Welch) = {ep_welch:.2f} pp")
-print(f"correlação entre Real e Random nos 26 chips: r = {np.corrcoef(R, Q)[0, 1]:.2f}")
-for lote in LOTES:
-    g = por_chip[por_chip["lote"] == lote]
-    print(f"   dentro do lote {lote} (n = {len(g)}): r = {np.corrcoef(g['Real'], g['Random'])[0, 1]:.2f}")
-
-student = stats.ttest_ind(R, Q, equal_var=True)
-mw_bilateral = stats.mannwhitneyu(R, Q, use_continuity=False, method="asymptotic")
-verifica("ANOVA de um fator com k=2: F = t² de Student", np.isclose(anova2.statistic, student.statistic**2))
-verifica("ANOVA em blocos com k=2: F = t² do t pareado", np.isclose(f_blocos, t_par.statistic**2))
-verifica("Kruskal-Wallis com k=2: mesmo p do Mann-Whitney bilateral (aprox. normal)", np.isclose(kw2.pvalue, mw_bilateral.pvalue))
-verifica("as oito análises do mapa rejeitam H0", (mapa["p"] <= ALPHA).all())""")
+md("""**Como ler — o resultado é diferente do slide, e isso também ensina:**
+- As análises que **ignoram o bloco** (Welch, Mann-Whitney, ANOVA de um fator) **não rejeitam H0**, como
+  esperado: a diferença entre datasets engole o efeito.
+- Mas o **t pareado e a ANOVA em blocos no erro bruto também não rejeitam** (t = 1,05; p = 0,15). O bloco
+  remove o **nível** de cada dataset, mas não a **escala da diferença**: uma redução de RMSE num alvo medido
+  em milhares pesa milhares de vezes mais que uma redução de 1 − AUC. A média das diferenças fica dominada
+  por meia dúzia de datasets de regressão.
+- Só o **Wilcoxon** rejeita no erro bruto, porque trabalha com **postos** (a ordem das diferenças, não o
+  tamanho).
+- **Lição:** com métricas em escalas diferentes, parear é **necessário, mas não suficiente**. É preciso
+  também uma VD sem unidade, por isso o protocolo usa o **ganho relativo**. Com ele, o t pareado rejeita
+  com folga (seção 8).""")
 
 # ---------------------------------------------------------------------------
-md("""## 10. Figura 1: pares por chip
+md("""## 10. Figura 1
 
-**O que mostra:** cada **linha cinza** liga o Random e o Real do **mesmo chip**, que é a visualização
-natural do desenho pareado (como o gráfico dos *runners* da aula 07). O **quadrado preto** é a média de
-cada condição, com barra de **IC95%**. A **linha vermelha tracejada** marca o acaso (10%).
+**Painel A:** cada ponto é um dataset; eixo x = erro default, eixo y = erro tuned (média dos 8 modelos),
+em **escala log** (os erros variam ordens de grandeza). Pontos **abaixo da diagonal** = o ajuste reduziu o
+erro. Cor = tipo de problema.
+**Painel B:** distribuição de Δ, com a média e o IC95% (preto) e o zero (vermelho).
 
-**Boas práticas atendidas** (aula 04 e roteiro, Seção 9): eixo Y começa em **zero**, eixos com rótulo e
-unidade, a dispersão aparece (todos os pontos) e há legenda.
+Boas práticas (aula 04; roteiro, Seção 9): eixos com rótulo e unidade, todos os pontos visíveis, legenda.
+Escala log é declarada no rótulo; não há barras, então o eixo não precisa começar em zero.
 
-**Como ler:** todas as linhas sobem, ou seja, 26 de 26 chips ficam acima do controle. O controle fica
-colado no acaso, e o Real varia bastante entre chips (~31% a ~67%).
+**Saída:** `figuras/figura1.png` (300 dpi).""")
+code("""CORES = {"binary": "#1f77b4", "multiclass": "#2ca02c", "regression": "#d62728"}
+NOMES = {"binary": "binário (1 − AUC)", "multiclass": "multiclasse (log loss)", "regression": "regressão (RMSE)"}
+fig, ax = plt.subplots(1, 2, figsize=(8.6, 3.8), gridspec_kw={"width_ratios": [1, 1.15]})
+for prob, g in por_ds.groupby("problema"):
+    ax[0].scatter(g["erro_default"], g["erro_tuned"], s=14, color=CORES[prob], alpha=0.75, label=NOMES[prob], edgecolor="none")
+lim = [por_ds[["erro_default", "erro_tuned"]].min().min() * 0.7, por_ds[["erro_default", "erro_tuned"]].max().max() * 1.4]
+ax[0].plot(lim, lim, color="k", lw=0.8, ls="--", label="sem ganho (y = x)")
+ax[0].set_xscale("log"); ax[0].set_yscale("log"); ax[0].set_xlim(lim); ax[0].set_ylim(lim)
+ax[0].set_xlabel("erro default (escala log)"); ax[0].set_ylabel("erro tuned (escala log)")
+ax[0].set_title("A. Um ponto por dataset (n = %d)" % n, fontsize=10); ax[0].legend(fontsize=7, loc="upper left")
 
-**Saída gravada:** `figuras/figura1_pares.png` (300 dpi, pronta para o template).""")
-code("""fig, ax = plt.subplots(figsize=(4.2, 4))
-for _, r in por_chip.iterrows():                       # uma linha por chip
-    ax.plot([0, 1], [r["Random"], r["Real"]], color="0.6", lw=0.8, marker="o", ms=3)
-ax.errorbar([0, 1], [por_chip["Random"].mean(), por_chip["Real"].mean()],
-            yerr=[tcrit * por_chip[c].std(ddof=1) / np.sqrt(n) for c in ["Random", "Real"]],
-            color="k", lw=2, marker="s", ms=7, capsize=5, label="média ± IC95%")
-ax.axhline(10, ls="--", color="r", lw=0.8, label="acaso (10 classes)")
-ax.set_xticks([0, 1], ["Random (controle)", "Real"])
-ax.set_xlim(-0.3, 1.3); ax.set_ylim(0, 75)
-ax.set_ylabel("Acurácia de classificação (%)")
-ax.set_title(f"n = {n} chips")
-ax.legend(fontsize=8, loc="upper left")
-plt.tight_layout()
-fig.savefig(RAIZ / "figuras/figura1_pares.png", dpi=300)
-plt.show()""")
+ax[1].hist(d, bins=np.arange(np.floor(d.min()) - 1, np.ceil(d.max()) + 2, 1.0), color="0.7", edgecolor="k", lw=0.4)
+ax[1].axvline(0, color="r", ls="--", lw=1, label="sem ganho (Δ = 0)")
+ytop = ax[1].get_ylim()[1]
+ax[1].errorbar(media_d, ytop * 0.93, xerr=[[media_d - ic[0]], [ic[1] - media_d]], fmt="s", color="k", capsize=4,
+               label=f"média {media_d:.1f}% [IC95% {ic[0]:.1f}; {ic[1]:.1f}]".replace(".", ","))
+ax[1].set_xlabel("Δ: redução média do erro com o ajuste (%)"); ax[1].set_ylabel("nº de datasets")
+ax[1].set_title("B. Ganho do ajuste por dataset", fontsize=10); ax[1].legend(fontsize=7, loc="upper right")
+plt.tight_layout(); fig.savefig(FIGURAS / "figura1.png", dpi=300); plt.show()""")
+
+md("""**Como ler:** no painel A, quase todos os pontos ficam **logo abaixo** da diagonal: o ajuste reduz o erro
+em quase todo dataset, mas pouco (na escala log, 4% de redução é uma distância pequena). No painel B, a
+massa de Δ está entre 0% e 6%, com cauda à direita e poucos casos negativos perto de zero.""")
 
 # ---------------------------------------------------------------------------
 md("""## 11. Análises exploratórias: robustez às decisões de análise
 
-> **Exploratório:** nada desta seção estava no protocolo. Se for usado no artigo, deve ir na subseção
-> **"Análises exploratórias"** (roteiro, Seção 9).
+> **Exploratório** (roteiro, Seção 9): nada daqui estava no protocolo.
 
-**Pergunta:** a conclusão depende de alguma decisão que tomamos na limpeza ou na agregação? Repetimos o
-Wilcoxon variando uma decisão por vez:
+Repetimos o Wilcoxon mudando **uma** decisão por vez:
 | Variante | Decisão alterada |
 |---|---|
-| principal: média por chip | nenhuma (referência) |
-| mediana por chip | agregar sessões pela mediana em vez da média |
-| sessão como unidade | ignorar o chip e usar as 45 sessões (pseudorreplicação, mostrada só para comparação) |
-| mantendo sessão de 469 spikes | não aplicar a regra dos 500 spikes (volta o 27º chip) |
+| principal | nenhuma |
+| mediana dos 8 modelos | Δ = mediana em vez de média |
+| tuned + ensemble | compara `tuned + ensemble` em vez de `tuned` com o default |
+| só datasets com ≥ 3 splits | descarta datasets medidos em poucas partições |
+| só divisão aleatória (IID) | descarta divisões agrupadas e temporais |
+| razão logarítmica | Δ = média de 100 × ln(erro_default / erro_tuned), simétrica para ganho e perda |
+| par como unidade (pseudorreplicação) | usa os 1 136 pares modelo × dataset como independentes; só para comparar |""")
+code("""def resumo_wx(v, rotulo, registrar=True):
+    v = np.asarray(v, dtype=float); w_, p_ = wilcoxon_exato(v)
+    if registrar:
+        registra("11", f"Wilcoxon, variante '{rotulo}'", "exploratória", p_)
+    return {"variante": rotulo, "n": len(v), "média": v.mean(), "mediana": np.median(v),
+            "% > 0": 100 * (v > 0).mean(), "d_z": v.mean() / v.std(ddof=1), "r bisserial": r_bisserial(v), "p exato": p_}
 
-**Como ler:** em todas as variantes, 100% dos pares ficam com Real > Random, e d_z fica entre 2,9 e 3,1.
-A conclusão **não depende** dessas escolhas. O p exato muda só porque o *n* muda (p = 1/2ⁿ quando todos os
-pares são positivos); por isso a linha de 45 sessões tem o menor p, e é exatamente esse o engano da
-pseudorreplicação.""")
-code("""def resumo(df, rotulo):
-    dd = (df["Real"] - df["Random"]).round(6).to_numpy()
-    w_, p_ = wilcoxon_exato(dd)
-    p_as = stats.wilcoxon(dd, alternative="greater", method="asymptotic", correction=False).pvalue
-    if not rotulo.startswith("principal"):
-        registra("11", f"Wilcoxon pareado, variante '{rotulo}'", "exploratória", p_)
-    return {"análise": rotulo, "n": len(dd), "dif média (pp)": dd.mean(), "d_z": dd.mean() / dd.std(ddof=1),
-            "W": w_, "p exato": p_, "p assintótico": p_as, "pares Real>Random": f"{(dd > 0).sum()}/{len(dd)}"}
-
-com_469 = bruto.loc[~eh_controle, ["Chip ID", "Real", "Random"]].copy()
-com_469[["Real", "Random"]] = (com_469[["Real", "Random"]] * 100).round(1)
-chip_com_469 = com_469.groupby("Chip ID")[["Real", "Random"]].mean()
-chip_mediana = limpo.groupby("Chip ID")[["Real", "Random"]].median()
-
+log_ratio = (100 * np.log(por_dm["erro_default"] / por_dm["erro_tuned"])).groupby(por_dm["dataset"]).mean()
 robustez = pd.DataFrame([
-    resumo(por_chip, "principal: média por chip"),
-    resumo(chip_mediana, "mediana por chip"),
-    resumo(limpo, "sessão como unidade (pseudorreplicação)"),
-    resumo(chip_com_469, "mantendo sessão de 469 spikes"),
+    resumo_wx(d, "principal", registrar=False),
+    resumo_wx(por_ds["Delta_mediana"], "mediana dos 8 modelos"),
+    resumo_wx(por_ds["Delta_ens"], "tuned + ensemble"),
+    resumo_wx(por_ds.loc[por_ds["splits"] >= 3, "Delta"], "só datasets com ≥ 3 splits"),
+    resumo_wx(por_ds.loc[por_ds["divisao"] == "random", "Delta"], "só divisão aleatória (IID)"),
+    resumo_wx(log_ratio, "razão logarítmica"),
+    resumo_wx(por_dm["ganho"], "par como unidade (pseudorreplicação)"),
 ])
-display(robustez.style.format({"p exato": "{:.1e}", "p assintótico": "{:.1e}", "W": "{:.0f}"}, precision=2).hide(axis="index"))
-verifica("todas as variantes de robustez rejeitam H0", (robustez["p assintótico"] <= ALPHA).all())""")
+display(robustez.style.format({"média": "{:.2f}", "mediana": "{:.2f}", "% > 0": "{:.1f}", "d_z": "{:.2f}",
+                               "r bisserial": "{:.2f}", "p exato": "{:.1e}"}).hide(axis="index"))
+verifica("todas as variantes levam à mesma decisão do protocolo", (robustez["p exato"] <= ALPHA).all() == (p_exato <= ALPHA))""")
 
-md("""**Controles sem neurônios (validade de construção).** Se o decodificador "acertasse" mesmo sem
-neurônios, a acurácia Real poderia ser um artefato do pipeline e não um sinal biológico. Nos controles
-`Saline` e `SDK Random Spikes`, a acurácia Real fica **perto do acaso** (~10–11%), o que ajuda a afastar
-essa hipótese. Atenção: são só 3 sessões de cada, então isso não elimina a possibilidade de artefatos de
-estímulo citados por Loeffler et al. Bloco descritivo, sem teste.""")
-code("""ctrl = bruto.loc[eh_controle, ["Cell Type", "Real", "Random"]].copy()
-ctrl[["Real", "Random"]] *= 100
-ctrl.groupby("Cell Type").agg(["mean", "min", "max", "count"]).round(2)""")
-
-# ---------------------------------------------------------------------------
-md("""## 12. Análise exploratória: lotes de gravação
-
-> **Exploratória, não confirmatória.** Este recorte surgiu **depois** de olhar o histograma da seção 6,
-> que mostrou diferenças **bimodais**. Não estava no protocolo e **não substitui** H0/H1. Ele serve para
-> **descrever uma possível variável de confusão**. Apresentá-lo como hipótese prévia seria **HARKing**.
-
-**Definição de lote** pela data da gravação (coincide com o sufixo do `Chip ID`, checado na seção 3):
-- **nov–dez/2024:** 17 chips (`_00001`)
-- **mar/2025:** 9 chips (`_00002`)
-
-### 12.1 O efeito do protocolo aparece em cada lote?
-A tabela repete, dentro de cada lote, as medidas da hipótese principal: médias, diferença com DP e IC95%,
-d_z e Wilcoxon pareado.""")
-code("""linhas = []
-for lote in LOTES:
-    g = por_chip[por_chip["lote"] == lote]
-    dd = g["Dif"].to_numpy(); k = len(dd)
-    ep_l = dd.std(ddof=1) / np.sqrt(k); tc = stats.t.ppf(0.975, k - 1)
-    w_l, p_l = wilcoxon_exato(dd)
-    registra("12.1", f"Wilcoxon pareado dentro do lote {lote}", "exploratória", p_l)
-    linhas.append({"lote": lote, "chips": k, "sessões": int(g["sessoes"].sum()),
-                   "Real (%)": g["Real"].mean(), "Random (%)": g["Random"].mean(),
-                   "dif média (pp)": dd.mean(), "DP dif": dd.std(ddof=1),
-                   "IC95% inf": dd.mean() - tc * ep_l, "IC95% sup": dd.mean() + tc * ep_l,
-                   "d_z": dd.mean() / dd.std(ddof=1), "menor dif": dd.min(),
-                   "Real>Random": f"{(dd > 0).sum()}/{k}", "W": w_l, "p exato": p_l})
-por_lote = pd.DataFrame(linhas).set_index("lote")
-display(por_lote.style.format({"p exato": "{:.1e}", "W": "{:.0f}"}, precision=2))
-verifica("o efeito do protocolo aparece nos dois lotes", (por_lote["p exato"] <= ALPHA).all())""")
-
-md("""### 12.2 A magnitude difere entre os lotes? (linha "2 grupos independentes" do mapa)
-
-**Desenho:** os chips de um lote **não são** os mesmos do outro. São dois grupos **independentes**, com
-k = 2: linha 1 do mapa. **Paramétrico:** t de Welch. **Não paramétrico:** Mann-Whitney. Como a análise é
-exploratória, relatamos os dois.
-
-- **H0:** a diferença Δ tem a mesma posição nos dois lotes. **H1:** difere (bilateral, porque não havia
-  direção prevista).
-- **Pressupostos:** Shapiro-Wilk em cada lote. Em mar/2025 a normalidade é rejeitada (dois chips, com
-  23,9 e 30,7 pp, ficam bem abaixo dos outros sete), então o Mann-Whitney é o mais adequado dos dois.
-- **Efeitos (aula 08):** diferença de médias com IC95% (Welch), d de Cohen e **A de Vargha-Delaney** =
-  probabilidade de um chip de mar/2025 ter Δ maior que um de nov–dez/2024.
-
-**Sensibilidade:** a mesma comparação **só com chips PDMS não hipocampais**, que existem nos dois lotes
-(8 e 7 chips). Serve para ver se a diferença entre lotes é só efeito da mistura de arquiteturas.
-
-**Como ler:** os dois testes rejeitam H0. A diferença entre lotes é de ~18,5 pp (IC95% ~10 a ~27 pp),
-com A ≈ 0,91. Ela **persiste** quando se comparam só chips PDMS, então não se explica pela mistura de
-arquiteturas.""")
-code("""def cohen_d(x, y):
-    '''d de Cohen com desvio padrão combinado (aula 06).'''
-    nx, ny = len(x), len(y)
-    sp = np.sqrt(((nx - 1) * np.var(x, ddof=1) + (ny - 1) * np.var(y, ddof=1)) / (nx + ny - 2))
-    return (np.mean(x) - np.mean(y)) / sp
-
-def efeito_A(x, y):
-    '''A de Vargha-Delaney = P(x > y), contando empates como meio (apêndice da aula 08).'''
-    return stats.mannwhitneyu(x, y).statistic / (len(x) * len(y))
-
-def compara_lotes(df, rotulo, secao):
-    a = df.loc[df["lote"] == "mar/2025", "Dif"].to_numpy()
-    b = df.loc[df["lote"] == "nov–dez/2024", "Dif"].to_numpy()
-    we = stats.ttest_ind(a, b, equal_var=False); ic_ = we.confidence_interval(0.95)
-    mw_ = stats.mannwhitneyu(a, b)
-    registra(secao, f"Welch entre lotes ({rotulo})", "exploratória", we.pvalue)
-    registra(secao, f"Mann-Whitney entre lotes ({rotulo})", "exploratória", mw_.pvalue)
-    return {"recorte": rotulo, "n mar/2025": len(a), "n nov–dez/2024": len(b),
-            "dif. de médias (pp)": a.mean() - b.mean(), "IC95% inf": ic_.low, "IC95% sup": ic_.high,
-            "Welch": f"t({we.df:.1f}) = {we.statistic:.2f}", "p Welch": we.pvalue,
-            "Mann-Whitney": f"U = {mw_.statistic:.1f}", "p Mann-Whitney": mw_.pvalue,
-            "d de Cohen": cohen_d(a, b), "A": efeito_A(a, b)}
-
-for lote in LOTES:
-    x = por_chip.loc[por_chip["lote"] == lote, "Dif"]
-    s_ = stats.shapiro(x); registra("12.2", f"Shapiro-Wilk de Δ no lote {lote}", "pressuposto", s_.pvalue)
-    print(f"Shapiro-Wilk em {lote} (n = {len(x)}): W = {s_.statistic:.3f}, p = {s_.pvalue:.3f} | DP = {x.std(ddof=1):.2f} pp")
-
-entre_lotes = pd.DataFrame([
-    compara_lotes(por_chip, "todos os chips", "12.2"),
-    compara_lotes(por_chip[por_chip["tipo"] == "PDMS"], "só PDMS não hipocampal", "12.2"),
-]).set_index("recorte")
-display(entre_lotes.style.format({"p Welch": "{:.1e}", "p Mann-Whitney": "{:.1e}"}, precision=2))
-verifica("Welch e Mann-Whitney concordam na comparação entre lotes",
-         ((entre_lotes["p Welch"] <= ALPHA) == (entre_lotes["p Mann-Whitney"] <= ALPHA)).all())""")
-
-md("""### 12.3 Confundimento: o que mais muda junto com o lote?
-
-A tabela cruzada mostra que **mar/2025 só tem arquitetura PDMS**, enquanto nov–dez/2024 inclui as três.
-Além disso, o próprio **controle Random** muda de nível entre os lotes (~12,2% contra ~10,1%, sem
-sobreposição). Isso sugere que a configuração da tarefa ou do decodificador também mudou.
-
-**Detalhe sobre o controle.** Dentro de cada lote, o Random quase não varia entre chips (DP ≈ 0,1 pp). Se
-cada chip tivesse o seu próprio sorteio avaliado em 1 000 dígitos, a variação esperada só por amostragem
-seria de ~1 pp (√(0,1 × 0,9 / 1000)). O controle se comporta, portanto, quase como uma **constante do
-lote**, e não como uma medida independente por chip. O README não explica como ele é calculado. Isso
-entra em validade de construção e reforça a leitura da seção 9: o pareamento aqui é fraco.
-
-Bloco descritivo, sem teste.""")
-code("""print("Arquitetura × lote (nº de chips):")
-display(pd.crosstab(por_chip["arquitetura"], por_chip["lote"])[LOTES])
-print("Tipo de cultura completo × lote (nº de chips):")
-display(pd.crosstab(por_chip["tipo"], por_chip["lote"])[LOTES])
-print("Random (controle) por lote:")
-rand_lote = por_chip.groupby("lote")["Random"].describe()[["count", "mean", "std", "min", "max"]].loc[LOTES]
-display(rand_lote.round(2))
-print(f"DP esperado de uma acurácia de 10% medida em 1000 dígitos: {100 * np.sqrt(0.1 * 0.9 / 1000):.2f} pp")
-verifica("mar/2025 só tem arquitetura PDMS", set(por_chip.loc[por_chip["lote"] == "mar/2025", "arquitetura"]) == {"PDMS"})
-verifica("faixas do Random não se sobrepõem entre os lotes",
-         rand_lote.loc["mar/2025", "max"] < rand_lote.loc["nov–dez/2024", "min"])""")
-
-md("""**Figura exploratória** (`figuras/exploratoria_lotes.png`):
-- **Esquerda:** os mesmos pares da Figura 1, coloridos por lote. As linhas vermelhas (mar/2025) chegam
-  mais alto e partem de um controle ligeiramente mais baixo.
-- **Direita:** histograma das diferenças, com as cores empilhadas por lote. As linhas tracejadas são as
-  médias de cada lote; a pontilhada preta é a média geral (32,6 pp), que cai **entre** os dois grupos.""")
-code("""CORES = {"nov–dez/2024": "#1f77b4", "mar/2025": "#d62728"}
-fig, ax = plt.subplots(1, 2, figsize=(9, 3.8), gridspec_kw={"width_ratios": [1, 1.2]})
-
-for _, r in por_chip.iterrows():
-    ax[0].plot([0, 1], [r["Random"], r["Real"]], color=CORES[r["lote"]], lw=0.9, marker="o", ms=3, alpha=0.8)
-for lote in LOTES:
-    ax[0].plot([], [], color=CORES[lote], lw=2, label=f"{lote} (n={int((por_chip['lote'] == lote).sum())})")
-ax[0].axhline(10, ls="--", color="0.3", lw=0.8, label="acaso (10 classes)")
-ax[0].set_xticks([0, 1], ["Random (controle)", "Real"]); ax[0].set_xlim(-0.3, 1.3); ax[0].set_ylim(0, 75)
-ax[0].set_ylabel("Acurácia de classificação (%)"); ax[0].legend(fontsize=8, loc="upper left")
-ax[0].set_title("Pares por chip, por lote")
-
-bins = np.arange(15, 61, 3)
-ax[1].hist([por_chip.loc[por_chip["lote"] == l, "Dif"] for l in LOTES], bins=bins, stacked=True,
-           color=[CORES[l] for l in LOTES], edgecolor="k", label=LOTES)
-for lote in LOTES:
-    ax[1].axvline(por_lote.loc[lote, "dif média (pp)"], color=CORES[lote], ls="--", lw=1.2)
-ax[1].axvline(d.mean(), color="k", ls=":", lw=1.2, label=f"média geral ({d.mean():.1f} pp)")
-ax[1].set_xlabel("Real − Random (pp)"); ax[1].set_ylabel("chips"); ax[1].set_ylim(0, 7.5)
-ax[1].legend(fontsize=8, loc="upper right")
-ax[1].set_title("Diferenças por chip (empilhado por lote)")
-
-plt.tight_layout()
-fig.savefig(RAIZ / "figuras/exploratoria_lotes.png", dpi=300)
-plt.show()""")
-
-md("""**Leitura (para Ameaças à validade e Análises exploratórias):**
-- **Conclusão preservada:** o efeito aparece **nos dois lotes**, com todos os chips acima do controle.
-  A decisão sobre H0 não depende do lote.
-- **Magnitude heterogênea:** ~26 pp em nov–dez/2024 contra ~45 pp em mar/2025. A média geral (32,6 pp)
-  não descreve bem nenhum dos dois regimes.
-- **Validade interna (confundimento):** lote, arquitetura (mar/2025 só tem PDMS) e nível do controle
-  variam juntos. É o "A à noite, B de dia" da aula 06: os dados não permitem atribuir a diferença de
-  magnitude a nenhum desses fatores, e ninguém sorteou qual chip iria para qual lote.
-- **Validade de conclusão:** a bimodalidade reforça a escolha de um teste não paramétrico.
-- **d_z por lote > d_z geral:** dentro de cada lote a dispersão é menor; misturar os lotes infla o DP
-  das diferenças.""")
+md("""**Como ler:**
+- **Todas as variantes rejeitam H0**, com 95% a 98% dos datasets com ganho e r bisserial de 0,93 a 0,98. A
+  conclusão **não depende** das decisões de agregação, do nº de splits nem de incluir divisões não IID.
+- **tuned + ensemble:** a mediana sobe para 3,75% (o ensemble ajuda mais que o ajuste sozinho), mas a média
+  cai para 2,39% e o d_z para 0,07. Isso vem de **um único resultado anômalo** na base dos autores
+  (célula abaixo): o TabM com ensemble no dataset *concrete_compressive_strength* tem RMSE ~31 vezes maior
+  que nas outras duas variantes, o que parece uma execução que divergiu. É o exemplo da aula 04 de por que
+  olhar mediana e postos, e não só a média.
+- **Pseudorreplicação:** usar os 1 136 pares como independentes dá p ≈ 10⁻⁹⁷. O *p* "melhora" só porque o
+  *n* foi inflado oito vezes com observações que não são independentes. É o engano que a unidade de análise
+  da seção 3 evita.""")
+code("""anomalia = por_dm.nsmallest(1, "ganho_ens")[["dataset", "modelo", "erro_default", "erro_tuned", "erro_tuned_ensemble", "ganho_ens"]]
+display(anomalia)
+verifica("a anomalia do ensemble não está na variante do protocolo (tuned)",
+         abs(anomalia["erro_tuned"].iloc[0] / anomalia["erro_default"].iloc[0] - 1) < 0.1)""")
 
 # ---------------------------------------------------------------------------
-md("""## 13. Análise exploratória: arquitetura (ANOVA de um fator e Kruskal-Wallis)
+md("""## 12. Exploratória: ganho por modelo e custo do ajuste
 
-> **Exploratória.** A arquitetura estava no protocolo só como variável **descrita**, "não tratada como
-> fator causal". Esta seção não muda isso. Ela aplica a linha "k grupos independentes" do mapa a uma
-> pergunta em que essa linha é a **correta**, e mostra na prática o confundimento da seção 12.
+**Pergunta:** o ganho aparece em todos os 8 algoritmos? São **8 testes** (um Wilcoxon pareado por modelo,
+n = 142 cada), então os p-valores são corrigidos por **Holm** (aula 08), que mantém o risco global de
+falso positivo em 5%. A função `holm_manual` reproduz o gabarito da aula 08 e é conferida com o
+`statsmodels`.
 
-**Pergunta:** a diferença Δ (Real − Random) varia entre as três arquiteturas?
-
-**Roteiro de 6 passos (aula 08):**
-1. **Quantos tratamentos?** Três arquiteturas: PDMS, Monolayer, Organoid (k = 3).
-2. **Independentes ou blocos?** Cada chip tem **uma só** arquitetura: grupos **independentes**.
-3. **Linha do mapa:** k grupos independentes. **Paramétrico:** ANOVA de um fator. **Não paramétrico:**
-   Kruskal-Wallis. Relatamos os dois.
-4. **Pressupostos da ANOVA:** independência (pelo desenho), normalidade dos **resíduos** (Shapiro-Wilk) e
-   homocedasticidade (regra da aula: s_max < 2 × s_min).
-5. **Pós-teste:** só se a pergunta global rejeitar H0. Paramétrico: **Tukey HSD**. Não paramétrico:
-   **Mann-Whitney par a par com correção de Holm**.
-6. **Relato:** F ou H, p, **η²** (ANOVA) e **A** para cada par (Kruskal-Wallis).
-
-- **H0:** as três arquiteturas têm a mesma média de Δ (ANOVA) / a mesma posição (Kruskal-Wallis).
-- **H1:** pelo menos uma difere. α = 0,05.
-
-**Agrupamento:** as linhagens cortical e hipocampal foram reunidas dentro de cada arquitetura. Separadas,
-dariam 6 grupos com 1 a 4 chips, sem condição de análise. Essa decisão foi tomada pelo tamanho dos grupos,
-antes de rodar os testes.
-
-**Dois recortes, e por que a ordem importa:**
-- **(a) Só nov–dez/2024** (17 chips): é o único lote com as **três** arquiteturas, e nele o controle Random
-  tem o mesmo nível para todos. É a comparação **justa**.
-- **(b) Todos os chips** (26): mistura os lotes. Os 9 chips de mar/2025 são todos PDMS, então qualquer
-  diferença entre lotes vira, artificialmente, diferença "de arquitetura".""")
-code("""def eta2(*grupos):
-    '''η² = SQ_entre / SQ_total (aula 08).'''
-    y = np.concatenate(grupos)
-    entre = sum(len(x) * (np.mean(x) - y.mean()) ** 2 for x in grupos)
-    return entre / ((y - y.mean()) ** 2).sum()
-
-def holm_manual(ps):
-    '''Correção de Holm à mão (gabarito do Exercício 3 da aula 08): ordena, multiplica por m, m-1, ..., 1.'''
-    ps = np.asarray(ps, dtype=float); m = len(ps); ordem = np.argsort(ps)
-    ajust = np.maximum.accumulate(ps[ordem] * (m - np.arange(m)))
-    saida = np.empty(m); saida[ordem] = np.minimum(ajust, 1.0)
+**Custo (aula 05, benchmarking):** a razão entre o tempo de treino registrado em `tuned` e em `default`,
+por modelo. É descritivo (sem teste): serve para o "parecer de engenharia" — quanto tempo a mais compra
+quanto de redução do erro.""")
+code("""def holm_manual(p):
+    '''Holm (aula 08): ordena, multiplica o i-ésimo menor p por (m − i + 1), mantém monótono, limita em 1.'''
+    p = np.asarray(p, dtype=float); m = len(p); ordem = np.argsort(p)
+    aj = np.maximum.accumulate((m - np.arange(m)) * p[ordem]).clip(max=1)
+    saida = np.empty(m); saida[ordem] = aj
     return saida
 
-def analise_k_grupos(df, rotulo, secao):
-    '''Linha "k grupos independentes" do mapa: ANOVA de um fator + Kruskal-Wallis, com pós-testes se rejeitar.'''
-    grupos = {nome: g["Dif"].to_numpy() for nome, g in df.groupby("arquitetura")}
-    k, N = len(grupos), len(df)
-    print("=" * 100); print(f"Recorte: {rotulo}  (k = {k} arquiteturas, N = {N} chips)")
-    display(df.groupby("arquitetura")["Dif"].agg(n="size", média="mean", DP="std", mediana="median", mín="min", máx="max").round(2))
-
-    # Passo 4: pressupostos da ANOVA
-    residuos = np.concatenate([x - x.mean() for x in grupos.values()])
-    sw_r = stats.shapiro(residuos)
-    dps = [x.std(ddof=1) for x in grupos.values()]; razao = max(dps) / min(dps)
-    registra(secao, f"Shapiro-Wilk dos resíduos ({rotulo})", "pressuposto", sw_r.pvalue)
-    print(f"Pressupostos: Shapiro-Wilk dos resíduos p = {sw_r.pvalue:.3f} "
-          f"({'normalidade violada' if sw_r.pvalue <= ALPHA else 'ok'}) | s_max/s_min = {razao:.2f} "
-          f"({'heterocedástico: preferir Kruskal-Wallis' if razao >= 2 else 'ok, menor que 2'})")
-
-    # Passos 3 e 4: os dois testes globais
-    an = stats.f_oneway(*grupos.values()); kw = stats.kruskal(*grupos.values()); e2 = eta2(*grupos.values())
-    registra(secao, f"ANOVA de um fator ({rotulo})", "exploratória", an.pvalue)
-    registra(secao, f"Kruskal-Wallis ({rotulo})", "exploratória", kw.pvalue)
-    print(f"ANOVA de um fator: F({k - 1}; {N - k}) = {an.statistic:.2f}, p = {an.pvalue:.3f}, η² = {e2:.2f}  ->  {decisao(an.pvalue)}")
-    print(f"Kruskal-Wallis:    H = {kw.statistic:.2f}, gl = {k - 1}, p = {kw.pvalue:.3f}  ->  {decisao(kw.pvalue)}")
-
-    # Passo 5: pós-testes só se a pergunta global rejeitar H0
-    pares = list(itertools.combinations(grupos, 2))
-    pos = None
-    if an.pvalue <= ALPHA or kw.pvalue <= ALPHA:
-        tk = pairwise_tukeyhsd(df["Dif"].to_numpy(), df["arquitetura"].to_numpy(), alpha=ALPHA)
-        tukey = {(a, b): (dif, lo, hi, p) for (a, b), dif, (lo, hi), p in
-                 zip(itertools.combinations(tk.groupsunique, 2), tk.meandiffs, tk.confint, tk.pvalues)}
-        p_mw = [stats.mannwhitneyu(grupos[a], grupos[b]).pvalue for a, b in pares]
-        p_holm = multipletests(p_mw, alpha=ALPHA, method="holm")[1]
-        pos = pd.DataFrame([{
-            "par": f"{b} − {a}", "dif. de médias (pp)": tukey[(a, b)][0],
-            "IC95% Tukey": f"[{tukey[(a, b)][1]:.1f}; {tukey[(a, b)][2]:.1f}]", "p Tukey": tukey[(a, b)][3],
-            "p Mann-Whitney": pm, "p Holm": ph, "A = P(2º > 1º)": efeito_A(grupos[b], grupos[a]),
-        } for (a, b), pm, ph in zip(pares, p_mw, p_holm)])
-        for (a, b), pm in zip(pares, p_mw):
-            registra(secao, f"Tukey HSD {b} − {a} ({rotulo})", "exploratória: pós-teste", tukey[(a, b)][3])
-            registra(secao, f"Mann-Whitney {b} × {a} ({rotulo})", "exploratória: pós-teste", pm)
-        print("Pós-testes (a pergunta global rejeitou H0). Em 'B − A', A é o 1º grupo e B é o 2º:")
-        display(pos.style.format(precision=3).hide(axis="index"))
-        verifica(f"Holm à mão = statsmodels ({rotulo})", np.allclose(holm_manual(p_mw), p_holm))
-    else:
-        print("Pós-testes: não executados, porque a pergunta global não rejeitou H0 (passo 5 do roteiro).")
-
-    gl1, gl2 = k - 1, N - k
-    verifica(f"η² = F·gl1 / (F·gl1 + gl2) ({rotulo})", np.isclose(e2, an.statistic * gl1 / (an.statistic * gl1 + gl2)))
-    return {"recorte": rotulo, "N": N, "ANOVA": f"F({gl1}; {gl2}) = {an.statistic:.2f}", "p ANOVA": an.pvalue, "η²": e2,
-            "Kruskal-Wallis": f"H = {kw.statistic:.2f}", "p Kruskal-Wallis": kw.pvalue,
-            "s_max/s_min": razao, "p Shapiro resíduos": sw_r.pvalue}, pos
-
-# o Holm à mão reproduz o exemplo da aula 08? [0,012; 0,045; 0,038] -> [0,036; 0,076; 0,076]
 verifica("Holm à mão reproduz o gabarito da aula 08", np.allclose(holm_manual([0.012, 0.045, 0.038]), [0.036, 0.076, 0.076]))
 
-res_a, pos_a = analise_k_grupos(por_chip[por_chip["lote"] == "nov–dez/2024"], "(a) só nov–dez/2024", "13")
-res_b, pos_b = analise_k_grupos(por_chip, "(b) todos os chips", "13")
+linhas = []
+for m_ in MODELOS:
+    g = por_dm.loc[por_dm["modelo"] == m_].set_index("dataset")["ganho"].loc[por_ds.index].to_numpy()
+    w_, p_ = wilcoxon_exato(g)
+    linhas.append({"modelo": m_, "família": FAMILIA[m_], "mediana do ganho (%)": np.median(g), "média (%)": g.mean(),
+                   "% datasets com ganho": 100 * (g > 0).mean(), "r bisserial": r_bisserial(g), "p": p_,
+                   "custo (× tempo, mediana)": por_dm.loc[por_dm["modelo"] == m_, "custo"].median()})
+por_modelo = pd.DataFrame(linhas)
+por_modelo["p Holm"] = multipletests(por_modelo["p"], method="holm")[1]
+por_modelo["decisão (Holm)"] = por_modelo["p Holm"].map(decisao)
+for _, l in por_modelo.iterrows():
+    registra("12", f"Wilcoxon tuned × default ({l['modelo']})", "exploratória (Holm entre 8)", l["p"])
+por_modelo = por_modelo.sort_values("mediana do ganho (%)", ascending=False)
+display(por_modelo.style.format({"mediana do ganho (%)": "{:.2f}", "média (%)": "{:.2f}", "% datasets com ganho": "{:.1f}",
+                                 "r bisserial": "{:.2f}", "p": "{:.1e}", "p Holm": "{:.1e}", "custo (× tempo, mediana)": "{:.1f}"})
+        .hide(axis="index"))
+verifica("Holm à mão = statsmodels (8 modelos)", np.allclose(holm_manual(por_modelo["p"]), por_modelo["p Holm"]))""")
+code("""fig, ax = plt.subplots(figsize=(7.2, 3.6))
+ordem = por_modelo["modelo"].tolist()
+dados_box = [por_dm.loc[por_dm["modelo"] == m_, "ganho"].to_numpy() for m_ in ordem]
+ax.boxplot(dados_box, tick_labels=[m_.replace("TA-", "") for m_ in ordem], showfliers=False)
+rng_fig = np.random.default_rng(SEMENTE)
+for i, v in enumerate(dados_box, start=1):
+    ax.scatter(i + rng_fig.uniform(-0.18, 0.18, len(v)), v, s=4, alpha=0.35, color="0.3")
+ax.axhline(0, color="r", ls="--", lw=0.8)
+ax.set_ylim(np.percentile(np.concatenate(dados_box), 1) - 2, np.percentile(np.concatenate(dados_box), 99) + 2)
+ax.set_ylabel("redução do erro com o ajuste (%)"); ax.set_title("Ganho do ajuste por modelo (um ponto por dataset; eixo cortado em P1–P99)", fontsize=9)
+plt.xticks(fontsize=8); plt.tight_layout(); fig.savefig(FIGURAS / "exploratoria_por_modelo.png", dpi=300); plt.show()""")
 
-print("=" * 100); print("Resumo dos dois recortes:")
-arq = pd.DataFrame([res_a, res_b]).set_index("recorte")
-display(arq.style.format(precision=3))
-verifica("ANOVA e Kruskal-Wallis concordam nos dois recortes",
-         ((arq["p ANOVA"] <= ALPHA) == (arq["p Kruskal-Wallis"] <= ALPHA)).all())""")
+md("""**Como ler:**
+- **Os 8 modelos melhoram com o ajuste**, mesmo após Holm (todos com p ajustado < 10⁻⁶).
+- Mas o tamanho varia: **RealMLP, LightGBM e XGBoost** ganham 2–3% (mediana) e melhoram em 84–87% dos
+  datasets (r ≈ 0,85). O **ExtraTrees** fica no meio (1,97%; 75% dos datasets). **CatBoost, TabM,
+  regressão linear e Random Forest** ganham ~0,5–1,3% e melhoram em só ~68–70% dos datasets (r ≈ 0,5).
+- **Custo:** o ajuste custa de **20 a 40 vezes** o tempo de treino da configuração padrão (mediana por
+  modelo).
 
-md("""**Figura exploratória** (`figuras/exploratoria_arquitetura.png`): cada ponto é um chip, na cor do
-lote. O traço preto é a média da arquitetura **dentro de nov–dez/2024**; o traço cinza é a média com
-todos os chips.""")
-code("""ARQS = ["Monolayer", "Organoid", "PDMS"]
-rng_fig = np.random.default_rng(SEMENTE)                 # só para espalhar os pontos na horizontal
-fig, ax = plt.subplots(figsize=(5.4, 4))
-for i, a in enumerate(ARQS):
-    g = por_chip[por_chip["arquitetura"] == a]
-    for lote in LOTES:
-        y = g.loc[g["lote"] == lote, "Dif"].to_numpy()
-        ax.scatter(i + rng_fig.uniform(-0.13, 0.13, len(y)), y, color=CORES[lote], s=28, alpha=0.85,
-                   edgecolor="k", lw=0.4, label=lote if i == 0 else None, zorder=3)
-    m24 = g.loc[g["lote"] == "nov–dez/2024", "Dif"].mean()
-    ax.hlines(m24, i - 0.28, i + 0.28, color="k", lw=2, label="média em nov–dez/2024" if i == 0 else None)
-    ax.hlines(g["Dif"].mean(), i - 0.28, i + 0.28, color="0.55", lw=2, ls=":", label="média com todos os chips" if i == 0 else None)
-handles, labels = ax.get_legend_handles_labels()
-if "mar/2025" not in labels:                              # Monolayer não tem chips de mar/2025
-    handles.insert(1, plt.Line2D([], [], marker="o", ls="", color=CORES["mar/2025"], markeredgecolor="k", markeredgewidth=0.4))
-    labels.insert(1, "mar/2025")
-ax.set_xticks(range(len(ARQS)), [f"{a}\\n(n = {(por_chip['arquitetura'] == a).sum()})" for a in ARQS])
-ax.set_ylim(0, 62); ax.set_xlim(-0.5, 2.5)
-ax.set_ylabel("Real − Random (pp)"); ax.set_title("Diferença por arquitetura e lote")
-ax.legend(handles, labels, fontsize=8, loc="upper left")
-plt.tight_layout()
-fig.savefig(RAIZ / "figuras/exploratoria_arquitetura.png", dpi=300)
-plt.show()""")
-
-md("""**Leitura:**
-- **(a) Dentro de nov–dez/2024:** os pressupostos da ANOVA são atendidos (resíduos normais, DPs
-  parecidos). ANOVA e Kruskal-Wallis **concordam: não rejeitam H0** (p ≈ 0,13 nos dois). Não há pós-teste.
-  As médias vão de ~24 pp (Organoid) a ~28 pp (PDMS).
-- **(b) Todos os chips:** ANOVA e Kruskal-Wallis **rejeitam H0**. Os pós-testes apontam Organoid × PDMS.
-  Mas a homocedasticidade falha (s_max/s_min ≈ 3,7), e toda a diferença extra vem dos chips PDMS de
-  mar/2025.
-- **Conclusão:** a "diferença entre arquiteturas" do recorte (b) é o **confundimento com o lote**. É o
-  alerta da aula 06 em dados reais: o teste não errou, ele detectou a diferença entre lotes e a atribuiu
-  ao fator que estávamos olhando.
-- **O que NÃO concluir de (a):** não rejeitar H0 **não prova** que as arquiteturas são equivalentes. O
-  η² ≈ 0,25 seria "grande" pelas faixas de Cohen, mas com 17 chips (só 3 Monolayer) o teste tem pouco
-  poder e a estimativa é imprecisa.
-- **Para o artigo:** no máximo uma frase em "Análises exploratórias" e em Ameaças (validade interna).
-  Nenhuma afirmação do tipo "PDMS é melhor": o estudo é observacional e o fator está confundido.""")
+**Parecer de engenharia (estilo aula 06):** o ajuste reduz o erro de forma consistente, mas modesta. Para
+CatBoost, ~30× mais tempo de treino compra ~0,5% de redução típica do erro. Pode não valer num protótipo e
+valer num modelo de produção em que 0,5% do erro tem impacto no negócio. Para LightGBM, XGBoost e RealMLP,
+o retorno do ajuste é maior.""")
 
 # ---------------------------------------------------------------------------
-md("""## 14. Quantos testes foram feitos?
+md("""## 13. Exploratória: os 8 algoritmos ajustados diferem? (k tratamentos em blocos)
 
-O roteiro (Seção 9) pede: "relatem **quantos testes** foram feitos e quantas observações foram excluídas,
-e por quê". A tabela conta todos os testes de hipótese executados neste notebook, por papel.
+É o exemplo do slide "Desenho em blocos: múltiplos datasets" da aula 08 (4 variantes do C4.5 em 14 bases do
+Demšar), aqui com **k = 8 algoritmos em 142 bases**.
 
-**Como ler:**
-- **Protocolo:** 2 testes (Wilcoxon principal e t pareado alternativo) sobre **uma** hipótese. A decisão do
-  artigo sai só deles.
-- **Pressuposto:** testes de normalidade que orientam a escolha do teste; não decidem a hipótese.
-- **Demonstração do mapa:** análises propositalmente inadequadas ou redundantes da seção 9.
-- **Exploratória:** tudo que surgiu depois de olhar os dados. Estes p-valores **não têm** correção para
-  multiplicidade entre seções (só os pós-testes da seção 13 usam Tukey e Holm) e devem ser lidos como
-  descrição, não como confirmação.
+- **Friedman:** ordena os 8 algoritmos **dentro** de cada dataset (posto 1 = menor erro) e compara os postos
+  médios. Não depende da escala do erro, então serve para métricas diferentes.
+- **W de Kendall** (efeito do Friedman, aula 08) = χ² / (N(k − 1)): 0 = nenhuma concordância entre datasets
+  sobre a ordem; 1 = todos os datasets ordenam os algoritmos igual.
+- **ANOVA em blocos:** precisa de uma VD na mesma escala. Usamos o **erro normalizado dentro do dataset**:
+  (erro − menor erro) / (maior erro − menor erro), de 0 (melhor dos 8) a 1 (pior). Mostramos também a ANOVA
+  de um fator que ignora os blocos, como no slide.
+- **Pós-teste (aula 08):** Wilcoxon pareado para os 28 pares + Holm.""")
+code("""erro_t = por_dm.pivot(index="dataset", columns="modelo", values="erro_tuned")[MODELOS]
+postos = erro_t.rank(axis=1)
+fr = stats.friedmanchisquare(*[erro_t[c] for c in erro_t])
+N, k = erro_t.shape
+W_kendall = fr.statistic / (N * (k - 1))
+registra("13", "Friedman (8 algoritmos, tuned)", "exploratória", fr.pvalue)
 
-**Exclusões:** 7 das 52 linhas (6 controles sem neurônios e 1 sessão com menos de 500 spikes).""")
+norm = erro_t.sub(erro_t.min(axis=1), axis=0).div(erro_t.max(axis=1) - erro_t.min(axis=1), axis=0)
+longo_n = norm.reset_index().melt(id_vars="dataset", var_name="alg", value_name="erro_norm")
+tab_sem = anova_lm(ols("erro_norm ~ C(alg)", data=longo_n).fit(), typ=2)
+tab_dbc = anova_lm(ols("erro_norm ~ C(alg) + C(dataset)", data=longo_n).fit(), typ=2)
+eta2_bl = tab_dbc.loc["C(alg)", "sum_sq"] / tab_dbc["sum_sq"].sum()
+registra("13", "ANOVA de um fator, erro normalizado (ignora blocos)", "exploratória", tab_sem.loc["C(alg)", "PR(>F)"])
+registra("13", "ANOVA em blocos, erro normalizado", "exploratória", tab_dbc.loc["C(alg)", "PR(>F)"])
+
+print(f"Friedman: χ²({k - 1}) = {fr.statistic:.1f}, p = {fr.pvalue:.1e} | W de Kendall = {W_kendall:.2f}")
+print(f"ANOVA ignorando os blocos: F = {tab_sem.loc['C(alg)', 'F']:.1f}, p = {tab_sem.loc['C(alg)', 'PR(>F)']:.1e}")
+print(f"ANOVA em blocos:           F = {tab_dbc.loc['C(alg)', 'F']:.1f}, p = {tab_dbc.loc['C(alg)', 'PR(>F)']:.1e} | η² = {eta2_bl:.2f}")
+print("Posto médio (1 = melhor) e erro normalizado médio:")
+ranking = pd.DataFrame({"posto médio": postos.mean(), "erro normalizado médio": norm.mean(),
+                        "% datasets em 1º": 100 * (postos == 1).mean()}).sort_values("posto médio")
+display(ranking.round(2))
+
+pares = []
+for a, b in itertools.combinations(ranking.index, 2):             # a tem posto médio melhor que b
+    dif = (erro_t[b] - erro_t[a]) / erro_t[[a, b]].mean(axis=1)    # diferença relativa, sem unidade
+    pares.append({"par": f"{a.replace('TA-', '')} × {b.replace('TA-', '')}",
+                  "p": stats.wilcoxon(dif, method="asymptotic").pvalue, "r bisserial": r_bisserial(dif)})
+pares = pd.DataFrame(pares)
+pares["p Holm"] = multipletests(pares["p"], method="holm")[1]
+for _, l in pares.iterrows():
+    registra("13", f"Wilcoxon {l['par']} (pós-teste)", "exploratória: pós-teste (Holm entre 28)", l["p"])
+print(f"Pós-teste: {(pares['p Holm'] <= ALPHA).sum()} de {len(pares)} pares diferem após Holm. Pares que NÃO diferem:")
+display(pares[pares["p Holm"] > ALPHA].style.format({"p": "{:.3f}", "p Holm": "{:.3f}", "r bisserial": "{:.2f}"}).hide(axis="index"))
+
+verifica("W de Kendall entre 0 e 1", 0 <= W_kendall <= 1)
+verifica("Friedman: soma dos postos médios = k(k+1)/2", np.isclose(postos.mean().sum(), k * (k + 1) / 2))
+verifica("Holm à mão = statsmodels (28 pares)", np.allclose(holm_manual(pares["p"]), pares["p Holm"]))""")
+code("""fig, ax = plt.subplots(figsize=(6, 3.4))
+boot_rank = np.array([postos.iloc[np.random.default_rng(SEMENTE + i).integers(0, N, N)].mean() for i in range(2000)])
+lo, hi = np.percentile(boot_rank, [2.5, 97.5], axis=0)
+idx = [list(postos.columns).index(m_) for m_ in ranking.index]
+y = np.arange(len(ranking))[::-1]
+ax.errorbar(ranking["posto médio"], y, xerr=[ranking["posto médio"] - lo[idx], hi[idx] - ranking["posto médio"]],
+            fmt="o", color="k", capsize=3)
+ax.set_yticks(y, [f"{m_.replace('TA-', '')} · {FAMILIA[m_].replace(' (', '/').rstrip(')')}" for m_ in ranking.index], fontsize=8)
+ax.set_xlim(1, k); ax.set_xlabel("posto médio (1 = menor erro) e IC95% bootstrap", fontsize=9)
+ax.set_title(f"Friedman χ²({k - 1}) = {fr.statistic:.0f}; W de Kendall = {W_kendall:.2f}".replace(".", ","), fontsize=9)
+plt.tight_layout(); fig.savefig(FIGURAS / "exploratoria_friedman.png", dpi=300); plt.show()""")
+
+md("""**Como ler:**
+- **Friedman χ²(7) = 336,6; p ≈ 10⁻⁶⁹:** os 8 algoritmos ajustados não têm o mesmo desempenho.
+- **W de Kendall = 0,34:** concordância **moderada** entre datasets. Há uma ordem geral, mas o melhor
+  algoritmo muda bastante de dataset para dataset (o RealMLP, 1º no posto médio, é o melhor em só 29% dos
+  datasets).
+- **Ordem:** no topo, **RealMLP, CatBoost e TabM** (postos 3,0 a 3,6), sem diferença entre si após Holm.
+  O LightGBM (3,7) não difere de CatBoost e TabM, mas difere do RealMLP. Depois vem o XGBoost, e embaixo
+  ExtraTrees, Random Forest e regressão linear.
+- **Pós-teste:** 20 dos 28 pares diferem após Holm. Os 8 que não diferem estão próximos na ordem (no máximo
+  dois postos de distância).
+- **ANOVA com e sem blocos:** aqui as duas rejeitam (F = 83 e F = 92). Diferente do slide, porque o erro
+  **normalizado** já tira o nível de cada dataset (todo dataset vai de 0 a 1), então sobra pouca variação
+  de bloco para o DBC remover. A ANOVA em blocos continua sendo a análise correta para o desenho.""")
+
+# ---------------------------------------------------------------------------
+md("""## 14. Exploratória: o ganho depende do tipo de divisão? (k grupos independentes)
+
+O BeyondArena tem três **tipos de divisão** treino/teste (coluna `task_type` dos metadados):
+- **aleatória** (`random`, IID): treino e teste vêm da mesma distribuição;
+- **agrupada** (`grouped`): grupos inteiros (ex.: pacientes, lojas) só aparecem no teste;
+- **temporal** (`temporal`): o teste está no futuro em relação ao treino.
+
+Cada dataset tem um só tipo, então os grupos são **independentes**: linha "k grupos independentes" do mapa.
+- **ANOVA de um fator** + **η²**; pressupostos: Shapiro nos resíduos e razão s_max/s_min (regra prática:
+  < 2 para homocedasticidade).
+- **Kruskal-Wallis** (não paramétrico); efeito: **A de Vargha-Delaney** para cada par (aula 08:
+  A = P(X > Y) + 0,5·P(X = Y); 0,5 = sem diferença).
+- **Pós-teste** (se a pergunta global rejeitar H0): Mann-Whitney + Holm.""")
+code("""def vd_a(x, y):
+    '''A de Vargha-Delaney: probabilidade de um valor de x superar um de y (empates contam meio).'''
+    return stats.mannwhitneyu(x, y).statistic / (len(x) * len(y))
+
+DIVISOES = ["random", "grouped", "temporal"]
+grupos = [por_ds.loc[por_ds["divisao"] == g_, "Delta"].to_numpy() for g_ in DIVISOES]
+an = stats.f_oneway(*grupos); kw = stats.kruskal(*grupos)
+todos = np.concatenate(grupos)
+ss_entre = sum(len(g_) * (g_.mean() - todos.mean())**2 for g_ in grupos)
+eta2 = ss_entre / ((todos - todos.mean())**2).sum()
+residuos = np.concatenate([g_ - g_.mean() for g_ in grupos])
+sw_r = stats.shapiro(residuos)
+dps = [g_.std(ddof=1) for g_ in grupos]
+registra("14", "ANOVA de um fator: Δ por tipo de divisão", "exploratória", an.pvalue)
+registra("14", "Kruskal-Wallis: Δ por tipo de divisão", "exploratória", kw.pvalue)
+registra("14", "Shapiro nos resíduos da ANOVA", "pressuposto", sw_r.pvalue)
+
+display(pd.DataFrame({"n": [len(g_) for g_ in grupos], "média Δ (%)": [g_.mean() for g_ in grupos],
+                      "mediana Δ (%)": [np.median(g_) for g_ in grupos], "DP": dps}, index=DIVISOES).round(2))
+print(f"ANOVA: F({len(grupos) - 1}; {len(todos) - len(grupos)}) = {an.statistic:.2f}, p = {an.pvalue:.3f}, η² = {eta2:.3f}")
+print(f"Kruskal-Wallis: H = {kw.statistic:.2f}, p = {kw.pvalue:.3f}")
+print(f"pressupostos: Shapiro resíduos p = {sw_r.pvalue:.1e}; s_max/s_min = {max(dps) / min(dps):.2f}")
+
+pos14 = []
+for (a, xa), (b, xb) in itertools.combinations(zip(DIVISOES, grupos), 2):
+    pos14.append({"par": f"{a} × {b}", "A de Vargha-Delaney": vd_a(xa, xb),
+                  "p Mann-Whitney": stats.mannwhitneyu(xa, xb).pvalue})
+pos14 = pd.DataFrame(pos14); pos14["p Holm"] = multipletests(pos14["p Mann-Whitney"], method="holm")[1]
+if min(kw.pvalue, an.pvalue) <= ALPHA:
+    for _, l in pos14.iterrows():
+        registra("14", f"Mann-Whitney {l['par']} (pós-teste)", "exploratória: pós-teste (Holm entre 3)", l["p Mann-Whitney"])
+    print("Pós-teste (a pergunta global rejeitou H0):")
+else:
+    print("Pós-teste não executado (a pergunta global não rejeitou H0, passo 5 do roteiro). Só o efeito A, descritivo:")
+display(pos14.style.format(precision=3).hide(axis="index"))
+verifica("η² manual = SS_entre/SS_total = F·gl1/(F·gl1 + gl2)",
+         np.isclose(eta2, an.statistic * 2 / (an.statistic * 2 + len(todos) - 3)))""")
+
+md("""**Como ler:**
+- As divisões **agrupadas** têm o maior ganho mediano (4,98%), as **aleatórias** ficam no meio (2,74%) e as
+  **temporais** têm o menor (1,36%).
+- **Kruskal-Wallis H = 8,07; p = 0,018** e ANOVA F(2; 139) = 4,05; p = 0,020: os dois rejeitam a igualdade.
+  Como os resíduos não são normais e s_max/s_min = 2,00 (no limite da regra prática), o **Kruskal-Wallis é a
+  leitura principal**.
+- **η² = 0,055:** o tipo de divisão explica só ~5% da variação do ganho. Efeito pequeno.
+- **Pós-teste:** nenhum par difere após Holm (menor p ajustado = 0,056). O teste global detecta alguma
+  diferença, mas os grupos agrupado (n = 18) e temporal (n = 21) são pequenos demais para localizá-la com
+  segurança. O A de Vargha-Delaney de 0,72 entre agrupada e temporal é o maior efeito: num par sorteado, o
+  dataset agrupado tem ganho maior em 72% das vezes.
+- **Cuidado (validade interna):** o tipo de divisão não foi sorteado, então vem junto com domínio, tamanho
+  e tipo de problema. É associação, não causa.""")
+
+# ---------------------------------------------------------------------------
+md("""## 15. Exploratória: datasets pequenos × grandes (2 grupos independentes)
+
+**Pergunta:** o ajuste ajuda mais quando há poucos dados? Dividimos os datasets pela **mediana do número de
+instâncias** (regra fixada antes de olhar o resultado): metade "pequenos", metade "grandes". Cada dataset
+está em um só grupo: linha "2 grupos independentes".
+- **t de Welch** (não supõe variâncias iguais, aula 06) com IC95% da diferença;
+- **Mann-Whitney** + **A de Vargha-Delaney**.""")
+code("""mediana_inst = por_ds["instancias"].median()
+peq = por_ds.loc[por_ds["instancias"] <= mediana_inst, "Delta"].to_numpy()
+gra = por_ds.loc[por_ds["instancias"] > mediana_inst, "Delta"].to_numpy()
+wl = stats.ttest_ind(peq, gra, equal_var=False)
+ic_w = wl.confidence_interval(0.95)
+mw15 = stats.mannwhitneyu(peq, gra)
+A15 = vd_a(peq, gra)
+registra("15", "Welch: Δ pequenos × grandes", "exploratória", wl.pvalue)
+registra("15", "Mann-Whitney: Δ pequenos × grandes", "exploratória", mw15.pvalue)
+print(f"mediana de instâncias = {mediana_inst:,.0f} | pequenos: n = {len(peq)}, grandes: n = {len(gra)}")
+print(f"Δ médio: pequenos = {peq.mean():.2f}%, grandes = {gra.mean():.2f}% | medianas: {np.median(peq):.2f}% e {np.median(gra):.2f}%")
+print(f"Welch: t({wl.df:.1f}) = {wl.statistic:.2f}, p = {wl.pvalue:.3f}, diferença = {peq.mean() - gra.mean():.2f} pp "
+      f"[IC95% {ic_w.low:.2f}; {ic_w.high:.2f}]")
+print(f"Mann-Whitney: U = {mw15.statistic:.0f}, p = {mw15.pvalue:.3f} | A de Vargha-Delaney = {A15:.2f}")
+rho = stats.spearmanr(np.log10(por_ds["instancias"]), por_ds["Delta"])
+print(f"(descritivo) correlação de postos entre log10(instâncias) e Δ: ρ = {rho.statistic:.2f}")
+verifica("grupos pequenos e grandes somam 142", len(peq) + len(gra) == n)""")
+
+md("""**Como ler:**
+- Os datasets pequenos (até 4 724 instâncias) ganham um pouco mais (mediana 3,14% × 2,14%), mas **nenhum dos
+  dois testes rejeita H0** (Welch p = 0,35; Mann-Whitney p = 0,11). A = 0,58 é um efeito pequeno.
+- O IC95% da diferença vai de −0,85 a 2,38 pp: inclui zero, mas também diferenças de até ~2 pp. **Não
+  rejeitar não prova que não há diferença** (aula 06): os dados são compatíveis com nenhuma diferença e com
+  uma diferença pequena a favor dos pequenos.""")
+
+# ---------------------------------------------------------------------------
+md("""## 16. Quantos testes foram feitos?
+
+O roteiro (Seção 9) pede que se relate **quantos testes** foram feitos. Só os 2 testes do **protocolo**
+decidem a hipótese do artigo. Os exploratórios **não** têm correção entre seções (só dentro das seções 12,
+13 e 14, com Holm) e devem ser lidos como descrição.""")
 code("""tab_testes = pd.DataFrame(testes)
-contagem = tab_testes.groupby("papel", sort=False).size().rename("nº de testes").to_frame()
-display(contagem)
+display(tab_testes.groupby("papel", sort=False).size().rename("nº de testes").to_frame())
 print(f"Total de testes de hipótese executados: {len(tab_testes)}")
-display(tab_testes.style.format({"p": "{:.2e}"}).hide(axis="index"))
 verifica("exatamente 2 testes sobre a hipótese do protocolo", tab_testes["papel"].str.startswith("protocolo").sum() == 2)""")
 
+md("""**Como ler:** 62 testes no total, e só 2 decidem a hipótese do artigo. Dos exploratórios, 39 são
+pós-testes ou comparações por modelo já corrigidos por Holm dentro da própria seção. **Exclusões:**
+nenhum dataset nem resultado foi excluído (0 imputados, 142 de 142 com pares completos).""")
+
 # ---------------------------------------------------------------------------
-md("""## 15. Resumo da validação
+md("""## 17. Resumo da validação e números para o artigo
 
-**Checagens internas** (`verifica`): dados íntegros, fórmulas manuais iguais às do SciPy, implementações
-diferentes do mesmo teste concordando. Se alguma falhar, a célula **levanta erro** e o notebook não termina:
-a análise não deve ser usada.
-
-**Conformidade com o rascunho** (`confere`): cada número citado em `atividade.docx` contra o valor
-recalculado. Uma divergência aqui não é erro da análise: é um número a **corrigir no artigo**.""")
+Se alguma checagem interna falhar, a célula abaixo **levanta erro** e a análise não deve ser usada.""")
 code("""res_int = pd.DataFrame(internas)
 with pd.option_context("display.max_colwidth", None, "display.max_rows", None):
     display(res_int)
 print(f"{res_int['ok'].sum()}/{len(res_int)} checagens internas corretas.")
 assert res_int["ok"].all(), "Checagem interna falhou: " + "; ".join(res_int.loc[~res_int["ok"], "checagem interna"])""")
-code("""res_ras = pd.DataFrame(rascunho)
-display(res_ras.style.format({"rascunho": "{:.6g}", "obtido": "{:.6g}"}))
-print(f"{res_ras['ok'].sum()}/{len(res_ras)} números do rascunho conferem.")
-for _, r in res_ras[~res_ras["ok"]].iterrows():
-    print(f"CORRIGIR NO ARTIGO -> {r['item']}: está {r['rascunho']:.3g}, o valor recalculado é {r['obtido']:.3g}")""")
-
-md("""**Correção pendente no artigo.** O p-valor do Wilcoxon aparece no rascunho como 0,00000415. O valor
-assintótico recalculado é 4,14×10⁻⁶, e o exato é 1,5×10⁻⁸. Recomendação: escrever **"W = 351; p < 0,001"**
-no resumo e nos resultados. É correto para os dois métodos e evita falsa precisão.
-
-**Números finais para o artigo (n = 26 chips):**
-| Item | Valor |
-|---|---|
-| Real, média (DP) | 44,07% (10,32 pp) |
-| Random, média (DP) | 11,47% (1,04 pp) |
-| Diferença média [IC95%] | 32,60 pp [28,10; 37,10] |
-| Wilcoxon pareado unilateral (principal) | W = 351; p < 0,001 |
-| t pareado unilateral (alternativo) | t(25) = 14,91; p < 0,001 |
-| Tamanho de efeito | d_z = 2,92; r bisserial = 1,00 |
-| Chips com Real > Random | 26/26 |
-| Decisão (α = 0,05) | rejeita-se H0 |""")
+code("""numeros = pd.DataFrame([
+    ("Datasets (unidade de análise)", f"{n}"),
+    ("Pares modelo × dataset", f"{len(por_dm)} (8 modelos)"),
+    ("Δ médio [IC95%]", f"{media_d:.2f}% [{ic[0]:.2f}; {ic[1]:.2f}]"),
+    ("Δ mediano (Q1; Q3)", f"{np.median(d):.2f}% ({np.percentile(d, 25):.2f}; {np.percentile(d, 75):.2f})"),
+    ("Datasets com Δ > 0", f"{(d > 0).sum()}/{n}"),
+    ("Wilcoxon pareado unilateral (principal)", f"W = {W:.0f}; p = {p_exato:.1e}"),
+    ("t pareado unilateral (alternativo)", f"t({gl}) = {t_manual:.2f}; p = {t_um.pvalue:.1e}"),
+    ("Tamanho de efeito", f"r bisserial = {r_b:.2f}; d_z = {dz:.2f}"),
+    ("Menor d_z detectável (80% de poder)", f"{mde[n]:.2f} (n = 26 detectaria {mde[26]:.2f})"),
+    ("Decisão (α = 0,05)", decisao(p_exato)),
+], columns=["item", "valor"])
+display(numeros.style.hide(axis="index"))""")
 
 nb["cells"] = C
 nb["metadata"]["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
-destino = Path(__file__).resolve().parent.parent / "validacao.ipynb"
+destino = Path(__file__).resolve().parent.parent / "analise.ipynb"
 nbf.write(nb, destino)
 print(f"{destino.name} gerado ({len(C)} células)")

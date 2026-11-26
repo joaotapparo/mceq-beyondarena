@@ -1,4 +1,4 @@
-# Biocomputação neuronal: desempenho computacional e limites da hipótese de eficiência energética
+# Ajuste de hiperparâmetros em dados tabulares: uma reanálise do BeyondArena
 
 Pacote de reprodutibilidade do projeto final de **MCEQ 12576 – Métodos de Computação Experimental e
 Quantitativa** (PUC-Campinas, Engenharia de Software, 2º semestre de 2026).
@@ -7,47 +7,48 @@ Quantitativa** (PUC-Campinas, Engenharia de Software, 2º semestre de 2026).
 
 **Vídeo (YouTube, não listado):** _a definir_
 
+> **Troca de base (25/11/2026).** Por sugestão do professor, a base anterior (Cortical Labs, n = 26 chips)
+> foi trocada por uma base maior. A análise anterior está preservada em [`arquivo/cortical-labs/`](arquivo/cortical-labs/).
+
 ## Pergunta de pesquisa
 
-A acurácia de classificação de dígitos obtida a partir de sinais **reais** de culturas neuronais humanas
-supera a de um **controle aleatorizado** nos dados públicos da Cortical Labs?
+Ajustar os hiperparâmetros (*tuned*) reduz o erro de teste em relação à configuração padrão (*default*) dos
+mesmos algoritmos, nos mesmos datasets?
 
-- **Δ** = acurácia Real − acurácia Random, por chip (média das sessões do chip)
+- **VD:** ganho relativo = 100 × (1 − erro_tuned / erro_default), em %, por modelo e dataset. **Δ** = média
+  dos 8 modelos em cada dataset.
 - **H0:** μΔ ≤ 0  **H1:** μΔ > 0 (unilateral)  **α = 0,05**
-- **Tipo de estudo:** reanálise **observacional e exploratória** de resultados publicados. A hipótese não
-  foi pré-registrada antes da inspeção inicial da base, e não fazemos afirmações causais.
-- **Desenho:** pareado (Real e Random no mesmo chip); unidade de análise = chip (n = 26)
-- **Teste principal:** Wilcoxon pareado unilateral (não paramétrico).
-  **Teste alternativo:** t pareado unilateral (paramétrico), relatado separadamente.
-  **Efeito:** d_z de Cohen e r bisserial. **IC95%** da diferença média (t de Student).
-- **Linha do mapa de decisão (aula 08):** 2 tratamentos pareados. Kruskal-Wallis e ANOVA de um fator são
-  para k grupos **independentes**; aqui eles só aparecem (i) como demonstração do que acontece ao ignorar
-  o pareamento e (ii) na análise exploratória de arquitetura, onde o desenho é de fato independente.
+- **Tipo de estudo:** reanálise de um **experimento publicado** (benchmark controlado pelos autores). O
+  plano foi fixado depois de inspecionar a estrutura da base e antes de calcular qualquer ganho
+  default × tuned.
+- **Desenho:** pareado (bloco = dataset); unidade de análise = dataset (n = 142)
+- **Teste principal:** Wilcoxon pareado unilateral. **Alternativo:** t pareado unilateral.
+  **Efeito:** r bisserial e d_z. **IC95%** do ganho médio (t de Student; bootstrap BCa como checagem).
+- **Poder:** com n = 142, o t pareado detecta d_z ≥ 0,21 com 80% de poder (n = 26 detectaria só d_z ≥ 0,50).
 
 ## Dados
 
 | Item | Valor |
 |---|---|
-| Arquivo | `file_names.csv` |
-| Origem | [Cortical-Labs/handwritten-digit-neural-cultures](https://github.com/Cortical-Labs/handwritten-digit-neural-cultures) |
-| Artigo associado | LOEFFLER, A. et al. *Handwritten Digit classification with neural cultures is influenced by neural architecture, network dynamics, and decoding methods.* bioRxiv (preprint), 2026 |
-| Licença | CC BY-NC 4.0 (redistribuição permitida com atribuição, para uso não comercial) |
-| Acesso | 11–12/11/2026 |
-| SHA-256 | `c5e762bd1f51b47762c0f4ba377698ab5525cc56b6f86ee2c881a6b9b4f52d65` |
-| Tamanho | 52 sessões × 15 colunas |
+| Base | **BeyondArena** (resultados por split dos modelos com ajuste de hiperparâmetros) |
+| Artigos | PURUCKER, L. et al. *Beyond IID: How General Are Tabular Foundation Models, Really?* arXiv:2606.30410, 2026 (preprint). ERICKSON, N. et al. *TabArena: A Living Benchmark for Machine Learning on Tabular Data.* NeurIPS 2025 (Datasets and Benchmarks), arXiv:2506.16791 |
+| Resultados | `https://data.tabarena.ai/cache/artifacts/beyond_iid_benchmark_2026/methods/<modelo>/results/hpo_results.parquet` (8 arquivos) |
+| Metadados | `BeyondArena_tasks_metadata.csv` do repositório [autogluon/tabarena](https://github.com/autogluon/tabarena), commit `c2661e3` |
+| Licença | Código: Apache 2.0. Os resultados não têm licença declarada; por isso o repositório **não redistribui** os parquets, só o script que os baixa |
+| Acesso | 25/11/2026 |
+| Integridade | MD5 de cada parquet igual ao publicado pelos autores (`results_checksums.json`, mesmo commit) |
+| Tamanho | 89 328 linhas (142 datasets × 1 a 60 splits × 8 modelos × 3 variantes) |
 
-Colunas usadas: `Chip ID`, `Date`, `Cell Type`, `Num Spikes`, `Real` e `Random`. Segundo o README de
-origem, `Real` e `Random` são as acurácias (proporção de 0 a 1) do decodificador na tarefa MNIST
-espaço-temporal com os sinais reais e com o controle aleatorizado.
+**Instrumentação original:** cada modelo foi treinado em cada split em três variantes: `default`, `tuned`
+(busca aleatória com até 200 configurações, escolhida pelo erro de validação) e `tuned + ensemble`. O erro
+é medido no conjunto de teste: 1 − AUC (binário), log loss (multiclasse) ou RMSE (regressão).
 
-**Limpeza** (feita pelo script; os dados brutos nunca são editados à mão):
-1. remover os 6 controles sem neurônios (`SDK Random Spikes` ×3, `Saline` ×3);
-2. remover 1 sessão com `Num Spikes < 500` (limite do artigo de origem). Era a única sessão do seu chip,
-   então os chips biológicos passam de 27 para 26.
+**Modelos:** CatBoost, LightGBM, XGBoost, RandomForest, ExtraTrees, regressão linear, RealMLP e TabM, que
+são os 8 com as três variantes nos 142 datasets.
 
-Restam **45 sessões de 26 chips**, agregadas pela média por chip. `Real` e `Random` são convertidos de
-proporção para percentual com 1 casa, e as diferenças por chip são arredondadas a 6 casas para que o
-ruído de ponto flutuante não desfaça empates no Wilcoxon.
+**Limpeza** (feita pelo notebook; os dados brutos nunca são editados à mão): usar só `default` e `tuned`;
+excluir imputados (havia 0); exigir os 8 modelos com default e tuned nos mesmos splits (142 de 142
+datasets). Nenhum dataset foi excluído. Os splits de cada dataset são agregados pela média.
 
 ## Estrutura
 
@@ -55,23 +56,25 @@ ruído de ponto flutuante não desfaça empates no Wilcoxon.
 .
 ├── README.md
 ├── requirements.txt
-├── validacao.ipynb            # análise completa, executada, com explicações
+├── analise.ipynb                  # análise completa, executada, com explicações
 ├── scripts/
-│   └── gerar_notebook.py      # gera o validacao.ipynb (fonte do notebook)
+│   ├── baixar_dados.py            # baixa os dados brutos e confere o MD5
+│   └── gerar_notebook.py          # gera o analise.ipynb (fonte do notebook)
 ├── dados/
-│   ├── brutos/file_names.csv  # cópia intacta da fonte original
-│   └── limpos/                # gerados pelo notebook
-│       ├── sessoes_limpas.csv
-│       └── por_chip.csv
-└── figuras/                   # gerados pelo notebook
-    ├── figura1_pares.png
-    ├── exploratoria_lotes.png
-    └── exploratoria_arquitetura.png
+│   ├── brutos/                    # baixados pelo script (parquets fora do git)
+│   └── limpos/                    # gerados pelo notebook
+│       ├── por_dataset_modelo.csv # 1 136 linhas: erro default/tuned/ensemble, tempo, ganho
+│       └── por_dataset.csv        # 142 linhas: Δ e metadados (tipo de divisão, instâncias...)
+├── figuras/                       # geradas pelo notebook
+│   ├── figura1.png
+│   ├── exploratoria_por_modelo.png
+│   └── exploratoria_friedman.png
+└── arquivo/cortical-labs/         # análise anterior (base trocada)
 ```
 
 ## Como reexecutar
 
-Requer Python 3.12 (o projeto foi testado com 3.12).
+Requer Python 3.12.
 
 ```bash
 git clone <url-deste-repositorio>
@@ -85,73 +88,68 @@ uv pip install --python .venv -r requirements.txt
 python3.12 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
-# executar o notebook do início ao fim (regenera dados/limpos e figuras/)
-.venv/bin/jupyter nbconvert --to notebook --execute --inplace validacao.ipynb
+# baixar os dados brutos (≈ 5 MB; o notebook também faz isso se faltarem)
+.venv/bin/python scripts/baixar_dados.py
 
-# ou abrir interativamente
-.venv/bin/jupyter lab validacao.ipynb
+# executar o notebook do início ao fim (regenera dados/limpos e figuras/)
+.venv/bin/jupyter nbconvert --to notebook --execute --inplace analise.ipynb
 ```
 
-Se `dados/brutos/file_names.csv` não existir, o notebook baixa o arquivo da fonte original e confere o
-SHA-256. A execução é determinística (semente 2026 no bootstrap e na permutação).
+A execução é determinística (semente 2026 no bootstrap e nas figuras). A última seção traz **38 checagens
+internas** (integridade dos dados, fórmulas manuais iguais às do SciPy/statsmodels, Holm à mão igual ao
+gabarito da aula 08). Se alguma falhar, o notebook para com erro.
 
-A última seção do notebook traz dois tipos de checagem:
-
-| Checagem | O que confere | Esperado |
-|---|---|---|
-| Internas (`verifica`) | Integridade dos dados, fórmulas manuais iguais às do SciPy, implementações diferentes do mesmo teste concordando | **41/41**. Se alguma falhar, o notebook para com erro |
-| Conformidade com o rascunho (`confere`) | Cada número citado no rascunho do artigo contra o valor recalculado, com tolerância de meia unidade da última casa citada | **15/16**. A divergência é o p-valor do Wilcoxon (ver abaixo) |
-
-**Divergência conhecida:** o rascunho traz p = 0,00000415 para o Wilcoxon. O valor recalculado pela
-aproximação normal é 4,14×10⁻⁶, e o exato é 1,5×10⁻⁸. O artigo final deve relatar "p < 0,001".
-
-Para editar o texto ou o código do notebook, altere `scripts/gerar_notebook.py` e rode:
+Para editar texto ou código do notebook, altere `scripts/gerar_notebook.py` e rode:
 
 ```bash
 .venv/bin/python scripts/gerar_notebook.py
-.venv/bin/jupyter nbconvert --to notebook --execute --inplace validacao.ipynb
+.venv/bin/jupyter nbconvert --to notebook --execute --inplace analise.ipynb
 ```
 
-## Resultados (n = 26 chips)
+## Resultados (n = 142 datasets)
 
 | Métrica | Valor |
 |---|---|
-| Acurácia Real, média (DP) | 44,07% (10,32 pp) |
-| Acurácia Random, média (DP) | 11,47% (1,04 pp) |
-| Diferença média [IC95%] | 32,60 pp [28,10; 37,10] |
-| Wilcoxon pareado unilateral (principal) | W = 351; p < 0,001 (exato: 1,5×10⁻⁸; aproximação normal: 4,14×10⁻⁶) |
-| t pareado unilateral (alternativo) | t(25) = 14,91; p < 0,001 |
-| Tamanho de efeito | d_z = 2,92; r bisserial = 1,00 |
-| Chips com Real > Random | 26/26 |
+| Δ médio [IC95%] | 4,11% [3,30; 4,91] |
+| Δ mediano (Q1; Q3) | 2,73% (1,36; 4,87) |
+| Datasets com Δ > 0 | 136/142 |
+| Wilcoxon pareado unilateral (principal) | W = 10 023; p < 0,001 |
+| t pareado unilateral (alternativo) | t(141) = 10,06; p < 0,001 |
+| Tamanho de efeito | r bisserial = 0,97; d_z = 0,84 |
 
-**Decisão:** rejeita-se H0 a α = 0,05. Nesta base, a decodificação de sinais neuronais apresentou
-acurácia superior ao controle aleatorizado.
+**Decisão:** rejeita-se H0 a α = 0,05. Nesta base, o ajuste de hiperparâmetros reduziu o erro de teste de
+forma **consistente** (96% dos datasets), mas **modesta** (mediana de 2,7%), a um custo de 20 a 40 vezes o
+tempo de treino da configuração padrão.
 
-**Comparativo de método** (não é hipótese nova): os mesmos pares analisados pelas quatro linhas do mapa
-de decisão (Welch, Mann-Whitney, t pareado, Wilcoxon, ANOVA de um fator, Kruskal-Wallis, ANOVA em blocos
-e teste dos sinais) rejeitam H0. O pareamento é exigido pela estrutura dos dados, mas aqui não reduz o
-erro padrão, porque o controle Random é quase constante entre chips.
+**Comparativo de método** (não é hipótese nova): no erro bruto, as análises que ignoram o bloco não
+rejeitam H0, e o t pareado e a ANOVA em blocos também não, porque as métricas têm escalas muito diferentes
+entre datasets. Só o Wilcoxon (postos) rejeita. Parear é necessário, mas não suficiente: a VD precisa ser
+sem unidade.
 
-**Análises exploratórias** (fora do protocolo; p-valores descritivos, sem correção entre seções):
-- **Robustez:** a conclusão se mantém com mediana por chip, com sessão como unidade e mantendo a sessão
-  de 469 spikes.
-- **Lotes (2 grupos independentes):** as diferenças são **bimodais** e acompanham dois lotes de gravação:
-  nov–dez/2024, com 26,2 pp em 17 chips, e mar/2025, com 44,7 pp em 9 chips, todos PDMS. A diferença
-  entre lotes é de 18,5 pp (IC95% 10,3 a 26,7; Welch p < 0,001; Mann-Whitney p < 0,001; A = 0,91) e
-  persiste quando se comparam só chips PDMS não hipocampais.
-- **Arquitetura (k = 3 grupos independentes):** com todos os chips, ANOVA (F(2; 23) = 4,26; p = 0,027;
-  η² = 0,27) e Kruskal-Wallis (H = 8,51; p = 0,014) rejeitam H0. Dentro de nov–dez/2024, único lote com
-  as três arquiteturas, nenhum dos dois rejeita (F(2; 14) = 2,37; p = 0,129; H = 4,09; p = 0,129). A
-  diferença "entre arquiteturas" é confundimento com o lote.
-- Lote, arquitetura e nível do controle variam juntos, o que é tratado como ameaça à validade interna.
+**Análises exploratórias** (fora do protocolo; p-valores descritivos):
+- **Robustez:** a conclusão se mantém com mediana dos modelos, com `tuned + ensemble`, só com datasets de
+  3+ splits, só com divisão aleatória e com razão logarítmica. Há um resultado anômalo na base de origem
+  (TabM com ensemble em *concrete_compressive_strength*, RMSE ~31× maior), que distorce a média dessa
+  variante.
+- **Por modelo (Wilcoxon + Holm, 8 testes):** os 8 melhoram. RealMLP, LightGBM e XGBoost ganham 2–3%
+  (mediana); CatBoost, TabM, regressão linear e Random Forest, 0,5–1,3%.
+- **8 algoritmos em blocos:** Friedman χ²(7) = 336,6; p < 0,001; W de Kendall = 0,34. RealMLP, CatBoost e
+  TabM no topo, sem diferença entre si após Holm; regressão linear por último.
+- **Tipo de divisão (k = 3 independentes):** Kruskal-Wallis H = 8,07; p = 0,018; η² = 0,055. Ganho maior
+  em divisões agrupadas, menor nas temporais; nenhum par difere após Holm.
+- **Pequenos × grandes (mediana de instâncias):** Welch p = 0,35; Mann-Whitney p = 0,11; A = 0,58. Não
+  rejeita.
 
-O notebook executa 32 testes de hipótese no total: 2 do protocolo, 5 de pressupostos, 6 de demonstração
-do mapa e 19 exploratórios (a seção 14 lista todos).
+O notebook executa 62 testes de hipótese: 2 do protocolo, 2 de pressupostos, 6 de demonstração do mapa e 52
+exploratórios (39 deles com correção de Holm dentro da própria seção).
 
 ## Limitações
 
-- Os dados são resumos de desempenho já processados pelos autores originais. Esta reanálise não
-  reproduz a aquisição dos sinais nem o treinamento do decodificador.
-- O estudo é observacional, então não há inferência causal entre arquiteturas, datas ou procedimentos.
-- A tarefa MNIST não representa cargas de trabalho reais de IA, e a base **não contém medidas de
-  energia**. Nada aqui sustenta conclusões sobre eficiência energética.
+- Os 142 datasets foram escolhidos pelos autores, não sorteados: a conclusão vale para problemas tabulares
+  parecidos com os do benchmark (validade externa).
+- O "ajuste" é o protocolo dos autores (busca aleatória, até 200 configurações, escolha pela validação).
+  Outros métodos ou orçamentos de busca podem dar ganhos diferentes (validade de construção).
+- Tipo de divisão, tamanho, domínio e tipo de problema variam juntos; as exploratórias são associações
+  (validade interna).
+- O tempo de treino é o registrado pelos autores no hardware deles; serve como custo relativo, não absoluto.
+- O BeyondArena é um preprint (2026); o TabArena, que ele estende, foi publicado na NeurIPS 2025.
