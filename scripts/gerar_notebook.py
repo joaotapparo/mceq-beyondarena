@@ -100,13 +100,13 @@ import matplotlib.pyplot as plt
 
 # Raiz do repositório: funciona tanto rodando da raiz quanto de uma subpasta
 RAIZ = Path.cwd() if (Path.cwd() / "dados").exists() else Path.cwd().parent
-BRUTO = RAIZ / "dados/brutos/file_names.csv"
+BRUTO = RAIZ / "dados/cortical_labs/brutos/file_names.csv"
 URL = "https://raw.githubusercontent.com/Cortical-Labs/handwritten-digit-neural-cultures/main/file_names.csv"
 SHA256_ESPERADO = "c5e762bd1f51b47762c0f4ba377698ab5525cc56b6f86ee2c881a6b9b4f52d65"  # versão de 12/11/2026
 ALPHA = 0.05      # nível de significância, fixado antes da análise
 SEMENTE = 2026    # mesma convenção das aulas (default_rng(2026))
 
-(RAIZ / "dados/limpos").mkdir(parents=True, exist_ok=True)
+(RAIZ / "dados/cortical_labs/limpos").mkdir(parents=True, exist_ok=True)
 (RAIZ / "figuras").mkdir(exist_ok=True)
 
 internas, rascunho, testes = [], [], []
@@ -200,7 +200,7 @@ do Wilcoxon (seção 7).
 passaria pela regra 2 sem ninguém perceber. A checagem abaixo garante que só os controles `Saline` têm
 `Num Spikes` ausente.
 
-**Saída gravada:** `dados/limpos/sessoes_limpas.csv` (só as colunas usadas; `Real` e `Random` em %).
+**Saída gravada:** `dados/cortical_labs/limpos/sessoes_limpas.csv` (só as colunas usadas; `Real` e `Random` em %).
 
 **Como ler a saída:** 6 controles e 1 sessão de baixa atividade removidos, sobrando **45 sessões de 26 chips**.""")
 code("""CONTROLES = ["SDK Random Spikes", "Saline"]
@@ -220,7 +220,7 @@ display(bruto.loc[poucos_spikes, ["Chip ID", "Cell Type", "Num Spikes", "Real", 
 limpo = bruto.loc[~eh_controle & ~poucos_spikes, ["Sys-ID"] + USADAS].copy()
 limpo[["Real", "Random"]] = (limpo[["Real", "Random"]] * 100).round(1)        # proporção -> %
 limpo["Num Spikes"] = limpo["Num Spikes"].astype(int)
-limpo.to_csv(RAIZ / "dados/limpos/sessoes_limpas.csv", index=False)
+limpo.to_csv(RAIZ / "dados/cortical_labs/limpos/sessoes_limpas.csv", index=False)
 
 chips_perdidos = sorted(set(bio["Chip ID"]) - set(limpo["Chip ID"]))
 print("chips biológicos antes da regra 2:", bio["Chip ID"].nunique(), "| chips que saem por inteiro:", chips_perdidos)
@@ -262,7 +262,7 @@ distintos não depende da casa escolhida.
 - `hipocampal`: se o `Cell Type` traz `(Hippo)`;
 - `lote`: nov–dez/2024 ou mar/2025, pela data da gravação.
 
-**Saída gravada:** `dados/limpos/por_chip.csv`.
+**Saída gravada:** `dados/cortical_labs/limpos/por_chip.csv`.
 
 **Como ler a saída:** nenhum chip mistura tipos de cultura nem lotes; 16 chips têm 1 sessão e 10 chips têm
 de 2 a 4. A tabela mostra os 5 chips com menor diferença.""")
@@ -277,7 +277,7 @@ por_chip[["Real", "Random"]] = por_chip[["Real", "Random"]].round(6)
 por_chip["Dif"] = (por_chip["Real"] - por_chip["Random"]).round(6)   # Δ por chip, em pontos percentuais (pp)
 por_chip["arquitetura"] = por_chip["tipo"].str.replace(" (Hippo)", "", regex=False)
 por_chip["hipocampal"] = por_chip["tipo"].str.contains("Hippo", regex=False)
-por_chip.to_csv(RAIZ / "dados/limpos/por_chip.csv", index=False)
+por_chip.to_csv(RAIZ / "dados/cortical_labs/limpos/por_chip.csv", index=False)
 
 d = por_chip["Dif"].to_numpy()     # vetor das 26 diferenças: é com ele que todos os testes pareados trabalham
 n = len(d)

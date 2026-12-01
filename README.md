@@ -59,10 +59,13 @@ ruído de ponto flutuante não desfaça empates no Wilcoxon.
 ├── scripts/
 │   └── gerar_notebook.py      # gera o validacao.ipynb (fonte do notebook)
 ├── dados/
-│   ├── brutos/file_names.csv  # cópia intacta da fonte original
-│   └── limpos/                # gerados pelo notebook
-│       ├── sessoes_limpas.csv
-│       └── por_chip.csv
+│   ├── cortical_labs/
+│   │   ├── brutos/file_names.csv  # cópia intacta da fonte original
+│   │   └── limpos/               # gerados pelo notebook
+│   │       ├── sessoes_limpas.csv
+│   │       └── por_chip.csv
+│   └── tabarena_beyondarena/
+│       └── mice_protein_trisomy_discriminant/  # Parquet e metadados oficiais
 └── figuras/                   # gerados pelo notebook
     ├── figura1_pares.png
     ├── exploratoria_lotes.png
@@ -85,14 +88,14 @@ uv pip install --python .venv -r requirements.txt
 python3.12 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
-# executar o notebook do início ao fim (regenera dados/limpos e figuras/)
+# executar o notebook do início ao fim (regenera dados/cortical_labs/limpos e figuras/)
 .venv/bin/jupyter nbconvert --to notebook --execute --inplace validacao.ipynb
 
 # ou abrir interativamente
 .venv/bin/jupyter lab validacao.ipynb
 ```
 
-Se `dados/brutos/file_names.csv` não existir, o notebook baixa o arquivo da fonte original e confere o
+Se `dados/cortical_labs/brutos/file_names.csv` não existir, o notebook baixa o arquivo da fonte original e confere o
 SHA-256. A execução é determinística (semente 2026 no bootstrap e na permutação).
 
 A última seção do notebook traz dois tipos de checagem:
