@@ -31,7 +31,7 @@ mesmos algoritmos, nos mesmos datasets?
 | Item | Valor |
 |---|---|
 | Base | **BeyondArena** (resultados por split dos modelos com ajuste de hiperparâmetros) |
-| Artigos | PURUCKER, L. et al. *Beyond IID: How General Are Tabular Foundation Models, Really?* arXiv:2606.30410, 2026 (preprint). ERICKSON, N. et al. *TabArena: A Living Benchmark for Machine Learning on Tabular Data.* NeurIPS 2025 (Datasets and Benchmarks), arXiv:2506.16791 |
+| Artigos | PURUCKER, L. et al. *Beyond IID: How General Are Tabular Foundation Models, Really?* NeurIPS 2026 (Datasets and Benchmarks), arXiv:2606.30410. ERICKSON, N. et al. *TabArena: A Living Benchmark for Machine Learning on Tabular Data.* NeurIPS 2025 (Datasets and Benchmarks), arXiv:2506.16791 |
 | Resultados | `https://data.tabarena.ai/cache/artifacts/beyond_iid_benchmark_2026/methods/<modelo>/results/hpo_results.parquet` (8 arquivos) |
 | Metadados | `BeyondArena_tasks_metadata.csv` do repositório [autogluon/tabarena](https://github.com/autogluon/tabarena), commit `c2661e3` |
 | Licença | Código: Apache 2.0. Os resultados não têm licença declarada; por isso o repositório **não redistribui** os parquets, só o script que os baixa |
@@ -152,4 +152,4 @@ exploratórios (39 deles com correção de Holm dentro da própria seção).
 - Tipo de divisão, tamanho, domínio e tipo de problema variam juntos; as exploratórias são associações
   (validade interna).
 - O tempo de treino é o registrado pelos autores no hardware deles; serve como custo relativo, não absoluto.
-- O BeyondArena é um preprint (2026); o TabArena, que ele estende, foi publicado na NeurIPS 2025.
+- O BeyondArena foi aceito na NeurIPS 2026 (Datasets and Benchmarks); o TabArena, que ele estende, foi publicado na NeurIPS 2025.
