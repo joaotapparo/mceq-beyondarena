@@ -62,9 +62,11 @@ datasets). Nenhum dataset foi excluído. Os splits de cada dataset são agregado
 │   └── gerar_notebook.py          # gera o analise.ipynb (fonte do notebook)
 ├── dados/
 │   ├── brutos/                    # baixados pelo script (parquets fora do git)
-│   └── limpos/                    # gerados pelo notebook
-│       ├── por_dataset_modelo.csv # 1 136 linhas: erro default/tuned/ensemble, tempo, ganho
-│       └── por_dataset.csv        # 142 linhas: Δ e metadados (tipo de divisão, instâncias...)
+│   ├── limpos/                    # gerados pelo notebook
+│   │   ├── por_dataset_modelo.csv # 1 136 linhas: erro default/tuned/ensemble, tempo, ganho
+│   │   └── por_dataset.csv        # 142 linhas: Δ e metadados (tipo de divisão, instâncias...)
+│   └── tabarena_beyondarena/      # exemplo de dataset do BeyondArena (Parquet + metadados oficiais)
+│       └── mice_protein_trisomy_discriminant/   # UCI, CC BY 4.0
 ├── figuras/                       # geradas pelo notebook
 │   ├── figura1.png
 │   ├── exploratoria_por_modelo.png
