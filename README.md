@@ -34,10 +34,15 @@ mesmos algoritmos, nos mesmos datasets?
 | Artigos | PURUCKER, L. et al. *Beyond IID: How General Are Tabular Foundation Models, Really?* NeurIPS 2026 (Datasets and Benchmarks), arXiv:2606.30410. ERICKSON, N. et al. *TabArena: A Living Benchmark for Machine Learning on Tabular Data.* NeurIPS 2025 (Datasets and Benchmarks), arXiv:2506.16791 |
 | Resultados | `https://data.tabarena.ai/cache/artifacts/beyond_iid_benchmark_2026/methods/<modelo>/results/hpo_results.parquet` (8 arquivos) |
 | Metadados | `BeyondArena_tasks_metadata.csv` do repositório [autogluon/tabarena](https://github.com/autogluon/tabarena), commit `c2661e3` |
+| Dados de entrada | Tabelas e divisões de treino e teste dos 142 datasets, disponíveis na coleção [TabArena/BeyondArena](https://huggingface.co/datasets/TabArena/BeyondArena) |
 | Licença | Código: Apache 2.0. Os resultados não têm licença declarada; por isso o repositório **não redistribui** os parquets, só o script que os baixa |
 | Acesso | 25/11/2026 |
 | Integridade | MD5 de cada parquet igual ao publicado pelos autores (`results_checksums.json`, mesmo commit) |
 | Tamanho | 89 328 linhas (142 datasets × 1 a 60 splits × 8 modelos × 3 variantes) |
+
+A seção 1 do notebook liga os resultados às versões correspondentes dos datasets no Hugging Face e
+mostra como consultar o **Mice Protein Expression** a partir da cópia local. A comparação de
+hiperparâmetros usa os erros de teste e os tempos publicados pela TabArena.
 
 **Instrumentação original:** cada modelo foi treinado em cada split em três variantes: `default`, `tuned`
 (busca aleatória com até 200 configurações, escolhida pelo erro de validação) e `tuned + ensemble`. O erro

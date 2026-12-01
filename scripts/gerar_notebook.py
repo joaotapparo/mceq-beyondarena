@@ -55,7 +55,7 @@ default × tuned. Isso é declarado no artigo.
 | Seção | O que faz | Aula de referência |
 |---|---|---|
 | 0 | Configuração e funções de checagem | — |
-| 1 | Carrega os dados brutos e confere a proveniência | — |
+| 1 | Carrega os resultados, confere a proveniência e aponta para os datasets de entrada | — |
 | 2 | Limpeza com regras declaradas | 04 |
 | 3 | Unidade de análise: o dataset | 07 |
 | 4 | Ficha da análise e mapa de decisão | 08 |
@@ -142,7 +142,6 @@ cada arquivo contra o valor **publicado pelos próprios autores** (`results_chec
 `autogluon/tabarena`, commit `c2661e3`). Se a fonte mudar, a checagem falha e fica registrado que os dados
 não são os mesmos.
 
-**Duas fontes:**
 | Arquivo | Conteúdo | Origem |
 |---|---|---|
 | `resultados/<modelo>.parquet` (8 arquivos) | Uma linha por **dataset × split × modelo × variante**, com o erro de teste e o tempo | `data.tabarena.ai`, servidor oficial dos artefatos |
@@ -167,17 +166,19 @@ medido no **conjunto de teste**, que a busca não vê.
 
 **Atenção às unidades:** o erro de um dataset de regressão (RMSE, na unidade do alvo) não é comparável ao
 de um dataset binário (1 − AUC). Por isso a VD é um **ganho relativo**, sem unidade (seção 3).""")
-code("""if not (BRUTOS / "BeyondArena_tasks_metadata.csv").exists():
+code("""resultados = {modelo: BRUTOS / "resultados" / f"{modelo}.parquet" for modelo in MODELOS}
+caminho_meta = BRUTOS / "BeyondArena_tasks_metadata.csv"
+if not caminho_meta.is_file() or any(not caminho.is_file() for caminho in resultados.values()):
     runpy.run_path(str(RAIZ / "scripts/baixar_dados.py"), run_name="__main__")
 
 fonte = runpy.run_path(str(RAIZ / "scripts/baixar_dados.py"))    # só lê as constantes (MD5, commit)
 md5 = lambda p: hashlib.md5(p.read_bytes()).hexdigest()
 for modelo, esperado in fonte["MD5_RESULTADOS"].items():
-    verifica(f"MD5 de {modelo}.parquet = publicado pelos autores", md5(BRUTOS / f"resultados/{modelo}.parquet") == esperado)
-verifica("MD5 dos metadados = registrado no acesso", md5(BRUTOS / "BeyondArena_tasks_metadata.csv") == fonte["MD5_METADADOS"])
+    verifica(f"MD5 de {modelo}.parquet = publicado pelos autores", md5(resultados[modelo]) == esperado)
+verifica("MD5 dos metadados = registrado no acesso", md5(caminho_meta) == fonte["MD5_METADADOS"])
 
-bruto = pd.concat([pd.read_parquet(BRUTOS / f"resultados/{m}.parquet") for m in MODELOS], ignore_index=True)
-meta_bruto = pd.read_csv(BRUTOS / "BeyondArena_tasks_metadata.csv")
+bruto = pd.concat([pd.read_parquet(caminho) for caminho in resultados.values()], ignore_index=True)
+meta_bruto = pd.read_csv(caminho_meta)
 USADAS = ["dataset", "fold", "ta_name", "method_subtype", "metric_error", "metric", "problem_type", "time_train_s", "imputed"]
 
 print("resultados (linhas, colunas):", bruto.shape, "| metadados:", meta_bruto.shape)
@@ -186,6 +187,37 @@ verifica("os 8 modelos estão presentes", set(bruto["ta_name"]) == set(MODELOS))
 verifica("nenhuma linha duplicada (dataset, split, modelo, variante)",
          not bruto.duplicated(["dataset", "fold", "ta_name", "method_subtype"]).any())
 display(bruto.groupby(["ta_name", "method_subtype"]).size().unstack().rename_axis(None, axis=1))""")
+
+md("""### Dados de entrada no Hugging Face
+
+A coleção [TabArena/BeyondArena](https://huggingface.co/datasets/TabArena/BeyondArena) disponibiliza as
+tabelas usadas como entrada no benchmark, com os metadados e as divisões de treino e teste. O índice
+abaixo usa `data_foundry_uri` do CSV de tarefas para localizar a versão correspondente de cada dataset.
+Os erros e tempos usados na comparação `default` × `tuned` vêm dos resultados publicados pela TabArena.
+
+O exemplo abaixo abre a cópia local de **Mice Protein Expression** (UCI, CC BY 4.0) e mostra a coluna-alvo
+e o identificador do animal. A consulta usa os arquivos que já acompanham o projeto.""")
+code("""from html import escape
+import json
+from IPython.display import HTML
+
+hugging_face = "https://huggingface.co/datasets/TabArena/BeyondArena"
+revisao_hf = "2ecfe882ccfb814fc27c4de10a64ceefd5d7655c"
+catalogo_hf = (meta_bruto[["dataset_name", "data_foundry_uri"]]
+               .drop_duplicates().set_index("dataset_name").sort_index())
+catalogo_hf["url"] = f"{hugging_face}/tree/{revisao_hf}/" + catalogo_hf["data_foundry_uri"]
+links_hf = "".join(f'<li><a href="{escape(url)}">{escape(nome)}</a></li>'
+                   for nome, url in catalogo_hf["url"].items())
+display(HTML(f"<details><summary>{len(catalogo_hf)} datasets no Hugging Face</summary>"
+             f"<ul>{links_hf}</ul></details>"))
+
+exemplo_hf = RAIZ / "dados/tabarena_beyondarena/mice_protein_trisomy_discriminant"
+metadados_hf = json.loads((exemplo_hf / "metadata.json").read_text(encoding="utf-8"))
+grupo_hf = metadados_hf["task"]["group_on"]
+alvo_hf = metadados_hf["task"]["target_column_name"]
+amostra_hf = pd.read_parquet(exemplo_hf / "dataset.parquet", columns=[grupo_hf, alvo_hf])
+print(f"Mice Protein Expression: {len(amostra_hf)} medições de {amostra_hf[grupo_hf].nunique()} animais.")
+display(amostra_hf.head())""")
 
 # ---------------------------------------------------------------------------
 md("""## 2. Limpeza (regras declaradas no Método)
