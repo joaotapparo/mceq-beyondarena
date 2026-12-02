@@ -193,12 +193,8 @@ md("""### Dados de entrada no Hugging Face
 A coleção [TabArena/BeyondArena](https://huggingface.co/datasets/TabArena/BeyondArena) disponibiliza as
 tabelas usadas como entrada no benchmark, com os metadados e as divisões de treino e teste. O índice
 abaixo usa `data_foundry_uri` do CSV de tarefas para localizar a versão correspondente de cada dataset.
-Os erros e tempos usados na comparação `default` × `tuned` vêm dos resultados publicados pela TabArena.
-
-O exemplo abaixo abre a cópia local de **Mice Protein Expression** (UCI, CC BY 4.0) e mostra a coluna-alvo
-e o identificador do animal. A consulta usa os arquivos que já acompanham o projeto.""")
+Os erros e tempos usados na comparação `default` × `tuned` vêm dos resultados publicados pela TabArena.""")
 code("""from html import escape
-import json
 from IPython.display import HTML
 
 hugging_face = "https://huggingface.co/datasets/TabArena/BeyondArena"
@@ -209,15 +205,7 @@ catalogo_hf["url"] = f"{hugging_face}/tree/{revisao_hf}/" + catalogo_hf["data_fo
 links_hf = "".join(f'<li><a href="{escape(url)}">{escape(nome)}</a></li>'
                    for nome, url in catalogo_hf["url"].items())
 display(HTML(f"<details><summary>{len(catalogo_hf)} datasets no Hugging Face</summary>"
-             f"<ul>{links_hf}</ul></details>"))
-
-exemplo_hf = RAIZ / "dados/tabarena_beyondarena/mice_protein_trisomy_discriminant"
-metadados_hf = json.loads((exemplo_hf / "metadata.json").read_text(encoding="utf-8"))
-grupo_hf = metadados_hf["task"]["group_on"]
-alvo_hf = metadados_hf["task"]["target_column_name"]
-amostra_hf = pd.read_parquet(exemplo_hf / "dataset.parquet", columns=[grupo_hf, alvo_hf])
-print(f"Mice Protein Expression: {len(amostra_hf)} medições de {amostra_hf[grupo_hf].nunique()} animais.")
-display(amostra_hf.head())""")
+             f"<ul>{links_hf}</ul></details>"))""")
 
 # ---------------------------------------------------------------------------
 md("""## 2. Limpeza (regras declaradas no Método)

@@ -40,9 +40,8 @@ mesmos algoritmos, nos mesmos datasets?
 | Integridade | MD5 de cada parquet igual ao publicado pelos autores (`results_checksums.json`, mesmo commit) |
 | Tamanho | 89 328 linhas (142 datasets × 1 a 60 splits × 8 modelos × 3 variantes) |
 
-A seção 1 do notebook liga os resultados às versões correspondentes dos datasets no Hugging Face e
-mostra como consultar o **Mice Protein Expression** a partir da cópia local. A comparação de
-hiperparâmetros usa os erros de teste e os tempos publicados pela TabArena.
+A seção 1 do notebook liga os resultados às versões correspondentes dos datasets no Hugging Face.
+A comparação de hiperparâmetros usa os erros de teste e os tempos publicados pela TabArena.
 
 **Instrumentação original:** cada modelo foi treinado em cada split em três variantes: `default`, `tuned`
 (busca aleatória com até 200 configurações, escolhida pelo erro de validação) e `tuned + ensemble`. O erro
@@ -67,11 +66,9 @@ datasets). Nenhum dataset foi excluído. Os splits de cada dataset são agregado
 │   └── gerar_notebook.py          # gera o analise.ipynb (fonte do notebook)
 ├── dados/
 │   ├── brutos/                    # baixados pelo script (parquets fora do git)
-│   ├── limpos/                    # gerados pelo notebook
-│   │   ├── por_dataset_modelo.csv # 1 136 linhas: erro default/tuned/ensemble, tempo, ganho
-│   │   └── por_dataset.csv        # 142 linhas: Δ e metadados (tipo de divisão, instâncias...)
-│   └── tabarena_beyondarena/      # exemplo de dataset do BeyondArena (Parquet + metadados oficiais)
-│       └── mice_protein_trisomy_discriminant/   # UCI, CC BY 4.0
+│   └── limpos/                    # gerados pelo notebook
+│       ├── por_dataset_modelo.csv # 1 136 linhas: erro default/tuned/ensemble, tempo, ganho
+│       └── por_dataset.csv        # 142 linhas: Δ e metadados (tipo de divisão, instâncias...)
 ├── figuras/                       # geradas pelo notebook
 │   ├── figura1.png
 │   ├── exploratoria_por_modelo.png
