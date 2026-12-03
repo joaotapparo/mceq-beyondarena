@@ -34,10 +34,14 @@ mesmos algoritmos, nos mesmos datasets?
 | Artigos | PURUCKER, L. et al. *Beyond IID: How General Are Tabular Foundation Models, Really?* NeurIPS 2026 (Datasets and Benchmarks), arXiv:2606.30410. ERICKSON, N. et al. *TabArena: A Living Benchmark for Machine Learning on Tabular Data.* NeurIPS 2025 (Datasets and Benchmarks), arXiv:2506.16791 |
 | Resultados | `https://data.tabarena.ai/cache/artifacts/beyond_iid_benchmark_2026/methods/<modelo>/results/hpo_results.parquet` (8 arquivos) |
 | Metadados | `BeyondArena_tasks_metadata.csv` do repositório [autogluon/tabarena](https://github.com/autogluon/tabarena), commit `c2661e3` |
+| Dados de entrada | Tabelas e divisões de treino e teste dos 142 datasets, disponíveis na coleção [TabArena/BeyondArena](https://huggingface.co/datasets/TabArena/BeyondArena) |
 | Licença | Código: Apache 2.0. Os resultados não têm licença declarada; por isso o repositório **não redistribui** os parquets, só o script que os baixa |
 | Acesso | 25/11/2026 |
 | Integridade | MD5 de cada parquet igual ao publicado pelos autores (`results_checksums.json`, mesmo commit) |
 | Tamanho | 89 328 linhas (142 datasets × 1 a 60 splits × 8 modelos × 3 variantes) |
+
+A seção 1 do notebook liga os resultados às versões correspondentes dos datasets no Hugging Face.
+A comparação de hiperparâmetros usa os erros de teste e os tempos publicados pela TabArena.
 
 **Instrumentação original:** cada modelo foi treinado em cada split em três variantes: `default`, `tuned`
 (busca aleatória com até 200 configurações, escolhida pelo erro de validação) e `tuned + ensemble`. O erro
@@ -62,17 +66,16 @@ datasets). Nenhum dataset foi excluído. Os splits de cada dataset são agregado
 │   └── gerar_notebook.py          # gera o analise.ipynb (fonte do notebook)
 ├── dados/
 │   ├── brutos/                    # baixados pelo script (parquets fora do git)
-│   ├── limpos/                    # gerados pelo notebook
-│   │   ├── por_dataset_modelo.csv # 1 136 linhas: erro default/tuned/ensemble, tempo, ganho
-│   │   └── por_dataset.csv        # 142 linhas: Δ e metadados (tipo de divisão, instâncias...)
-│   └── tabarena_beyondarena/      # exemplo de dataset do BeyondArena (Parquet + metadados oficiais)
-│       └── mice_protein_trisomy_discriminant/   # UCI, CC BY 4.0
+│   └── limpos/                    # gerados pelo notebook
+│       ├── por_dataset_modelo.csv # 1 136 linhas: erro default/tuned/ensemble, tempo, ganho
+│       └── por_dataset.csv        # 142 linhas: Δ e metadados (tipo de divisão, instâncias...)
 ├── figuras/                       # geradas pelo notebook
 │   ├── figura1.png                # boxplot do ganho: todos e por tipo de problema
 │   ├── exploratoria_dispersao.png # erro default × tuned e histograma de Δ
 │   ├── exploratoria_por_modelo.png
 │   ├── exploratoria_por_tipo.png  # boxplot por modelo, um painel por tipo de problema
 │   └── exploratoria_friedman.png  # boxplot dos 8 algoritmos + matriz do pós-teste (Holm)
+├── documentos/                    # artigo e protocolo em PDF
 └── arquivo/cortical-labs/         # análise anterior (base trocada)
 ```
 
