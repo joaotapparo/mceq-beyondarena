@@ -31,8 +31,9 @@ notebook deve obter os mesmos números.
 - **Pergunta:** ajustar os hiperparâmetros (*tuned*) reduz o erro de teste em relação à configuração
   padrão (*default*) dos mesmos algoritmos, nos mesmos datasets?
 - **VI (fator):** configuração, com 2 níveis: `default` e `tuned`.
-- **VD:** **ganho relativo do ajuste** = 100 × (1 − erro_tuned / erro_default), em **%**. Positivo quer
-  dizer que o ajuste reduziu o erro. É calculado por modelo e dataset e resumido por **dataset** (Δ =
+- **VD:** **ganho relativo do ajuste** = 100 × (1 − erro_tuned / erro_default), em **%**. Compara o erro do
+  **mesmo modelo no mesmo dataset** com e sem ajuste: **positivo** = o ajuste reduziu o erro (ajustado venceu);
+  **negativo** = o ajuste aumentou o erro (padrão venceu). Exemplo completo na seção 3. É calculado por modelo e dataset e resumido por **dataset** (Δ =
   média dos 8 modelos).
 - **H0:** μΔ ≤ 0  **H1:** μΔ > 0 (unilateral)  **α = 0,05**
 - **Tipo de estudo:** reanálise de um **experimento publicado** (benchmark controlado pelos autores:
@@ -49,7 +50,7 @@ default × tuned. Isso é declarado no artigo.
 |---|---|---|
 | **Protocolo** | Teste principal (Wilcoxon pareado) e alternativo (t pareado), efeito, IC e poder | 5 a 8, 10 |
 | **Demonstração de método** | O mapa de decisão da aula 08 aplicado aos mesmos pares, para mostrar o que muda quando se ignora o bloco | 9 |
-| **Exploratório** | Perguntas que surgiram depois: robustez, por modelo, comparação dos 8 algoritmos, tipo de divisão, tamanho do dataset | 11 a 15 |
+| **Exploratório** | Perguntas que surgiram depois: robustez, por modelo, comparação dos 8 algoritmos, tipo de divisão, tamanho do dataset, tipo de problema | 11 a 16 |
 
 ## Roteiro do notebook
 | Seção | O que faz | Aula de referência |
@@ -64,14 +65,15 @@ default × tuned. Isso é declarado no artigo.
 | 7 | Teste principal: Wilcoxon pareado + r bisserial | 07, 08 |
 | 8 | Teste alternativo: t pareado, d_z, IC95%, poder | 06, 07 |
 | 9 | Comparativo: o mapa de decisão com e sem blocos | 07, 08 |
-| 10 | Figura 1 | 04 |
+| 10 | Figura 1 (boxplot do ganho, geral e por tipo de problema) | 04 |
 | 11 | Exploratória: robustez às decisões de análise | — |
 | 12 | Exploratória: ganho por modelo (Wilcoxon + Holm) e custo | 05, 08 |
-| 13 | Exploratória: 8 algoritmos em blocos (Friedman, ANOVA em blocos, W de Kendall) | 08 |
+| 13 | Exploratória: 8 algoritmos em blocos (Friedman, ANOVA em blocos, W de Kendall, matriz do pós-teste) | 08 |
 | 14 | Exploratória: tipo de divisão (Kruskal-Wallis, ANOVA, A de Vargha-Delaney) | 08 |
 | 15 | Exploratória: datasets pequenos × grandes (Welch, Mann-Whitney) | 06, 08 |
-| 16 | Quantos testes foram feitos | 06 |
-| 17 | Resumo e números para o artigo | — |
+| 16 | Exploratória: tipo de problema — binário, multiclasse, regressão (Wilcoxon por tipo, Kruskal-Wallis, Friedman por tipo) | 07, 08 |
+| 17 | Quantos testes foram feitos | 06 |
+| 18 | Resumo e números para o artigo | — |
 
 **Base:** resultados do **BeyondArena** (Purucker et al., 2026, arXiv 2606.30410), extensão do **TabArena**
 (Erickson et al., NeurIPS 2025, arXiv 2506.16791). Código em
@@ -83,8 +85,8 @@ md("""## 0. Configuração
 - Bibliotecas das aulas 06 a 08: `pandas`, `numpy`, `scipy.stats`, `statsmodels` e `matplotlib`.
 - **α = 0,05** e **semente 2026** (usada só onde há sorteio: bootstrap e figura).
 - `verifica(nome, condição)`: checagem **interna** (dados íntegros, fórmula manual = SciPy). Se alguma
-  falhar, o notebook **para com erro** na seção 17.
-- `registra(...)`: anota cada teste de hipótese executado, para a contagem da seção 16 (roteiro, Seção 9:
+  falhar, o notebook **para com erro** na seção 18.
+- `registra(...)`: anota cada teste de hipótese executado, para a contagem da seção 17 (roteiro, Seção 9:
   "relatem quantos testes foram feitos").""")
 code("""from pathlib import Path
 import runpy
@@ -125,7 +127,7 @@ def verifica(nome, condicao):
     print(f"{'OK   ' if ok else 'FALHA'} {nome}")
 
 def registra(secao, teste, papel, p):
-    '''Anota um teste de hipótese executado (para a contagem da seção 16).'''
+    '''Anota um teste de hipótese executado (para a contagem da seção 17).'''
     testes.append({"seção": secao, "teste": teste, "papel": papel, "p": float(p)})
 
 def decisao(p):
@@ -152,6 +154,11 @@ não são os mesmos.
 variantes: `default` (hiperparâmetros padrão), `tuned` (busca aleatória com até 200 configurações,
 escolhendo a de **menor erro de validação**) e `tuned + ensemble` (combinação das configurações). O erro é
 medido no **conjunto de teste**, que a busca não vê.
+
+**Os 8 modelos:** CatBoost, LightGBM e XGBoost (árvores com *boosting*); Random Forest e ExtraTrees (árvores
+com *bagging*); RealMLP e TabM (redes neurais para tabelas); e **LinearModel**, o modelo linear do AutoGluon,
+que é uma **regressão logística** nas tarefas de classificação e uma **regressão linear** (com regularização)
+nas de regressão. Todos funcionam nos três tipos de problema.
 
 **Dicionário das colunas usadas:**
 | Coluna | Significado | Unidade |
@@ -282,6 +289,34 @@ excluído**. A maioria é de classificação binária com divisão aleatória (6
 ou temporais. O número de splits varia de 1 a 60 por dataset: isso muda a precisão de cada Δ, não o *n*
 (a seção 11 repete o teste só com datasets de 3 ou mais splits).""")
 
+md("""### Exemplo: o que é comparado, num dataset real
+
+O ganho **não é um erro**: é a comparação entre **dois erros do mesmo modelo no mesmo dataset**, um com a
+configuração padrão e outro com os hiperparâmetros ajustados. Por isso ele pode ser negativo:
+
+| Sinal do ganho | Quer dizer | Quem venceu |
+|---|---|---|
+| **g > 0** | erro_tuned < erro_default: o ajuste **reduziu** o erro | ajustado |
+| **g = 0** | os dois erros são iguais | empate |
+| **g < 0** | erro_tuned > erro_default: o ajuste **aumentou** o erro | padrão |
+
+A tabela abaixo mostra o cálculo completo para *credit_approval* (prever se um pedido de crédito é aprovado;
+classificação binária, erro = 1 − AUC). Os 8 ganhos viram **um** número, Δ, que é o que entra no teste.""")
+code("""ex = por_dm.loc[por_dm["dataset"].str.startswith("credit_approval"), ["modelo", "erro_default", "erro_tuned", "ganho"]].copy()
+ex["quem venceu"] = np.where(ex["ganho"] > 0, "ajustado", "padrão")
+display(ex.style.format({"erro_default": "{:.4f}", "erro_tuned": "{:.4f}", "ganho": "{:+.2f}%"}).hide(axis="index"))
+print(f"Δ deste dataset = média dos 8 ganhos = {ex['ganho'].mean():+.2f}%")
+verifica("Δ do exemplo = valor em por_dataset", np.isclose(ex["ganho"].mean(), por_ds.loc[por_ds.index.str.startswith("credit_approval"), "Delta"].iloc[0]))""")
+
+md("""**Como ler:** neste dataset o resultado é dividido (4 modelos melhoram, 4 pioram), e o ajuste ganha por
+pouco na média (Δ ≈ +0,9%). O teste do protocolo pergunta se, **olhando os 142 Δ juntos**, eles ficam acima
+de zero de forma sistemática.
+
+**Tipos de problema diferentes.** A base mistura classificação binária (73), multiclasse (25) e regressão
+(44), cada uma com sua métrica. O Δ é uma razão, sem unidade, então é **comparável** entre elas, e a
+hipótese do protocolo vale para o conjunto. Mesmo assim, a **seção 16** repete a análise **separando os três
+tipos**, para mostrar que a conclusão não vem de um tipo só e para comparar os tipos entre si.""")
+
 # ---------------------------------------------------------------------------
 md("""## 4. Ficha da análise e mapa de decisão (aula 08)
 
@@ -299,7 +334,7 @@ md("""## 4. Ficha da análise e mapa de decisão (aula 08)
    ter cauda longa); alternativo = **t pareado**.
 4. **Pressupostos:** normalidade das diferenças (seção 6).
 5. **Pós-teste:** não se aplica (k = 2).
-6. **Relato:** p-valor, r bisserial, d_z, IC95% e gráfico, em % de redução do erro.
+6. **Relato:** p-valor, r bisserial, d_z, IC95% e boxplot, em % de redução do erro.
 
 **Ficha da análise:**
 | Campo | Resposta |
@@ -309,7 +344,7 @@ md("""## 4. Ficha da análise e mapa de decisão (aula 08)
 | Teste principal e α | Wilcoxon pareado unilateral; α = 0,05 |
 | Teste alternativo | t pareado unilateral, relatado separadamente |
 | Comparação dos pares (se k ≥ 3) | Não se aplica (k = 2) |
-| Tamanho de efeito e IC ou gráfico | r bisserial e d_z; IC95% do ganho médio; Figura 1 |
+| Tamanho de efeito e IC ou gráfico | r bisserial e d_z; IC95% do ganho médio; Figura 1 (boxplot) |
 
 **Onde cada linha do mapa aparece neste notebook:**
 | Linha do mapa | Pergunta | Status | Seção |
@@ -318,7 +353,10 @@ md("""## 4. Ficha da análise e mapa de decisão (aula 08)
 | 2 pareados (×8, com Holm) | Para quais modelos? | Exploratória | 12 |
 | k tratamentos em blocos | Os 8 algoritmos (ajustados) diferem? | Exploratória | 13 |
 | k grupos independentes | O ganho depende do tipo de divisão (aleatória, agrupada, temporal)? | Exploratória | 14 |
-| 2 grupos independentes | O ganho difere entre datasets pequenos e grandes? | Exploratória | 15 |""")
+| 2 grupos independentes | O ganho difere entre datasets pequenos e grandes? | Exploratória | 15 |
+| 2 pareados (×3, com Holm) | O ajuste reduz o erro dentro de cada tipo de problema? | Exploratória | 16 |
+| k grupos independentes | O ganho depende do tipo de problema (binário, multiclasse, regressão)? | Exploratória | 16 |
+| k tratamentos em blocos (×3) | Qual algoritmo é melhor dentro de cada tipo de problema? | Exploratória | 16 |""")
 
 # ---------------------------------------------------------------------------
 md("""## 5. Estatística descritiva (Tabela 1 do artigo)
@@ -558,26 +596,62 @@ md("""**Como ler — o resultado é diferente do slide, e isso também ensina:**
   com folga (seção 8).""")
 
 # ---------------------------------------------------------------------------
-md("""## 10. Figura 1
+md("""## 10. Figura 1 (boxplot do ganho)
 
-**Painel A:** cada ponto é um dataset; eixo x = erro default, eixo y = erro tuned (média dos 8 modelos),
-em **escala log** (os erros variam ordens de grandeza). Pontos **abaixo da diagonal** = o ajuste reduziu o
-erro. Cor = tipo de problema.
-**Painel B:** distribuição de Δ, com a média e o IC95% (preto) e o zero (vermelho).
+**O que mostra:** a distribuição de Δ (um valor por dataset) em um **boxplot**: primeiro com **todos os 142
+datasets** (é a hipótese do protocolo), depois **separado por tipo de problema** (exploratório, seção 16).
+- **Caixa:** do 1º ao 3º quartil (metade central dos datasets); **traço preto** = mediana; **losango
+  branco** = média.
+- **Bigodes:** até o último valor dentro de 1,5 × IQR (regra de Tukey); **círculos** além disso = outliers.
+- **Linha vermelha em 0:** sem ganho. Acima dela, o ajuste reduziu o erro; abaixo, aumentou.
 
-Boas práticas (aula 04; roteiro, Seção 9): eixos com rótulo e unidade, todos os pontos visíveis, legenda.
-Escala log é declarada no rótulo; não há barras, então o eixo não precisa começar em zero.
+Boas práticas (aula 04; roteiro, Seção 9): eixo com rótulo e unidade, a fórmula do ganho no próprio eixo,
+n de cada grupo no rótulo, outliers visíveis.
 
-**Saída:** `figuras/figura1.png` (300 dpi).""")
-code("""CORES = {"binary": "#1f77b4", "multiclass": "#2ca02c", "regression": "#d62728"}
+**Saídas:** `figuras/figura1.png` (300 dpi) e, como figura exploratória da distribuição,
+`figuras/exploratoria_dispersao.png` (erro default × tuned e histograma de Δ).""")
+code("""TIPOS = ["binary", "multiclass", "regression"]
+CORES = {"binary": "#1f77b4", "multiclass": "#2ca02c", "regression": "#d62728"}
 NOMES = {"binary": "binário (1 − AUC)", "multiclass": "multiclasse (log loss)", "regression": "regressão (RMSE)"}
-fig, ax = plt.subplots(1, 2, figsize=(8.6, 3.8), gridspec_kw={"width_ratios": [1, 1.15]})
+NOMES_CURTOS = {"binary": "binário", "multiclass": "multiclasse", "regression": "regressão"}
+ESTILO_BOX = dict(showmeans=True, widths=0.55, patch_artist=True,
+                  medianprops=dict(color="k", lw=1.6),
+                  meanprops=dict(marker="D", markerfacecolor="white", markeredgecolor="k", markersize=5),
+                  flierprops=dict(marker="o", markersize=3.5, markerfacecolor="none", markeredgecolor="0.35"))
+ROTULO_GANHO = "ganho do ajuste (%)\\n= 100 × (1 − erro tuned / erro default)"
+
+def marca_zero(ax):
+    ax.axhline(0, color="r", ls="--", lw=0.9)
+    ax.text(1.005, 0, " 0 = sem ganho", transform=ax.get_yaxis_transform(), color="r", fontsize=7, va="center")
+
+grupos_fig = [d] + [por_ds.loc[por_ds["problema"] == t, "Delta"].to_numpy() for t in TIPOS]
+rotulos = [f"todos\\n(n = {n})"] + [f"{NOMES_CURTOS[t]}\\n(n = {len(g)})" for t, g in zip(TIPOS, grupos_fig[1:])]
+fig, ax = plt.subplots(figsize=(7.4, 4.2))
+bp = ax.boxplot(grupos_fig, tick_labels=rotulos, **ESTILO_BOX)
+for caixa, cor in zip(bp["boxes"], ["0.75"] + [CORES[t] for t in TIPOS]):
+    caixa.set_facecolor(cor); caixa.set_alpha(0.55)
+ax.axvline(1.5, color="0.6", lw=0.8)
+marca_zero(ax)
+ax.set_ylabel(ROTULO_GANHO, fontsize=9)
+ax.set_ylim(top=d.max() * 1.15)
+ax.text(1, 0.985, "protocolo", transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=8, style="italic")
+ax.text(3, 0.985, "exploratório: por tipo de problema (seção 16)", transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=8, style="italic")
+ax.annotate("acima de 0: o ajustado erra menos que o padrão", xy=(0.99, 0.03), xycoords="axes fraction", ha="right", fontsize=7, color="0.3")
+ax.set_title(f"Ganho do ajuste por dataset — média {media_d:.1f}% [IC95% {ic[0]:.1f}; {ic[1]:.1f}], "
+             f"mediana {np.median(d):.1f}%".replace(".", ","), fontsize=9)
+plt.tight_layout(); fig.savefig(FIGURAS / "figura1.png", dpi=300); plt.show()""")
+
+md("""**Como ler:** a caixa de "todos" fica **inteira acima de zero**: em pelo menos 3/4 dos datasets o ajuste
+reduziu o erro, e a mediana é 2,7%. A média (losango) fica acima da mediana porque há outliers só do lado
+positivo (datasets em que o ajuste ajudou muito). Separando por tipo, as três caixas também ficam acima de
+zero; a de multiclasse é a mais alta (seção 16 testa essa diferença).""")
+code("""fig, ax = plt.subplots(1, 2, figsize=(8.6, 3.8), gridspec_kw={"width_ratios": [1, 1.15]})
 for prob, g in por_ds.groupby("problema"):
     ax[0].scatter(g["erro_default"], g["erro_tuned"], s=14, color=CORES[prob], alpha=0.75, label=NOMES[prob], edgecolor="none")
 lim = [por_ds[["erro_default", "erro_tuned"]].min().min() * 0.7, por_ds[["erro_default", "erro_tuned"]].max().max() * 1.4]
 ax[0].plot(lim, lim, color="k", lw=0.8, ls="--", label="sem ganho (y = x)")
 ax[0].set_xscale("log"); ax[0].set_yscale("log"); ax[0].set_xlim(lim); ax[0].set_ylim(lim)
-ax[0].set_xlabel("erro default (escala log)"); ax[0].set_ylabel("erro tuned (escala log)")
+ax[0].set_xlabel("erro com configuração padrão (escala log)"); ax[0].set_ylabel("erro com ajuste (escala log)")
 ax[0].set_title("A. Um ponto por dataset (n = %d)" % n, fontsize=10); ax[0].legend(fontsize=7, loc="upper left")
 
 ax[1].hist(d, bins=np.arange(np.floor(d.min()) - 1, np.ceil(d.max()) + 2, 1.0), color="0.7", edgecolor="k", lw=0.4)
@@ -585,13 +659,16 @@ ax[1].axvline(0, color="r", ls="--", lw=1, label="sem ganho (Δ = 0)")
 ytop = ax[1].get_ylim()[1]
 ax[1].errorbar(media_d, ytop * 0.93, xerr=[[media_d - ic[0]], [ic[1] - media_d]], fmt="s", color="k", capsize=4,
                label=f"média {media_d:.1f}% [IC95% {ic[0]:.1f}; {ic[1]:.1f}]".replace(".", ","))
-ax[1].set_xlabel("Δ: redução média do erro com o ajuste (%)"); ax[1].set_ylabel("nº de datasets")
-ax[1].set_title("B. Ganho do ajuste por dataset", fontsize=10); ax[1].legend(fontsize=7, loc="upper right")
-plt.tight_layout(); fig.savefig(FIGURAS / "figura1.png", dpi=300); plt.show()""")
+ax[1].set_xlabel("Δ = 100 × (1 − erro tuned / erro default), em %\\n(> 0: o ajuste reduziu o erro)", fontsize=9)
+ax[1].set_ylabel("nº de datasets")
+ax[1].set_title("B. Histograma de Δ", fontsize=10); ax[1].legend(fontsize=7, loc="upper right")
+plt.tight_layout(); fig.savefig(FIGURAS / "exploratoria_dispersao.png", dpi=300); plt.show()""")
 
-md("""**Como ler:** no painel A, quase todos os pontos ficam **logo abaixo** da diagonal: o ajuste reduz o erro
-em quase todo dataset, mas pouco (na escala log, 4% de redução é uma distância pequena). No painel B, a
-massa de Δ está entre 0% e 6%, com cauda à direita e poucos casos negativos perto de zero.""")
+md("""**Como ler (figura exploratória):** no painel A, cada ponto compara os **dois erros** de um dataset
+(média dos 8 modelos). Quase todos ficam **logo abaixo** da diagonal: o ajuste reduz o erro em quase todo
+dataset, mas pouco. As cores mostram por que os erros brutos **não podem ser comparados entre si** (escalas
+de 0,01 a 1 000): por isso o teste usa o ganho relativo. No painel B, a massa de Δ está entre 0% e 6%, com
+cauda à direita.""")
 
 # ---------------------------------------------------------------------------
 md("""## 11. Análises exploratórias: robustez às decisões de análise
@@ -685,13 +762,15 @@ verifica("Holm à mão = statsmodels (8 modelos)", np.allclose(holm_manual(por_m
 code("""fig, ax = plt.subplots(figsize=(7.2, 3.6))
 ordem = por_modelo["modelo"].tolist()
 dados_box = [por_dm.loc[por_dm["modelo"] == m_, "ganho"].to_numpy() for m_ in ordem]
-ax.boxplot(dados_box, tick_labels=[m_.replace("TA-", "") for m_ in ordem], showfliers=False)
+ax.boxplot(dados_box, tick_labels=[m_.replace("TA-", "") for m_ in ordem], showfliers=False, showmeans=True,
+           medianprops=dict(color="k", lw=1.6), meanprops=ESTILO_BOX["meanprops"])
 rng_fig = np.random.default_rng(SEMENTE)
 for i, v in enumerate(dados_box, start=1):
     ax.scatter(i + rng_fig.uniform(-0.18, 0.18, len(v)), v, s=4, alpha=0.35, color="0.3")
-ax.axhline(0, color="r", ls="--", lw=0.8)
+marca_zero(ax)
 ax.set_ylim(np.percentile(np.concatenate(dados_box), 1) - 2, np.percentile(np.concatenate(dados_box), 99) + 2)
-ax.set_ylabel("redução do erro com o ajuste (%)"); ax.set_title("Ganho do ajuste por modelo (um ponto por dataset; eixo cortado em P1–P99)", fontsize=9)
+ax.set_ylabel(ROTULO_GANHO, fontsize=8)
+ax.set_title("Ganho do ajuste por modelo (um ponto por dataset; traço = mediana, losango = média; eixo cortado em P1–P99)", fontsize=8)
 plt.xticks(fontsize=8); plt.tight_layout(); fig.savefig(FIGURAS / "exploratoria_por_modelo.png", dpi=300); plt.show()""")
 
 md("""**Como ler:**
@@ -747,29 +826,51 @@ display(ranking.round(2))
 pares = []
 for a, b in itertools.combinations(ranking.index, 2):             # a tem posto médio melhor que b
     dif = (erro_t[b] - erro_t[a]) / erro_t[[a, b]].mean(axis=1)    # diferença relativa, sem unidade
-    pares.append({"par": f"{a.replace('TA-', '')} × {b.replace('TA-', '')}",
+    pares.append({"a": a, "b": b, "par": f"{a.replace('TA-', '')} × {b.replace('TA-', '')}",
                   "p": stats.wilcoxon(dif, method="asymptotic").pvalue, "r bisserial": r_bisserial(dif)})
 pares = pd.DataFrame(pares)
 pares["p Holm"] = multipletests(pares["p"], method="holm")[1]
 for _, l in pares.iterrows():
     registra("13", f"Wilcoxon {l['par']} (pós-teste)", "exploratória: pós-teste (Holm entre 28)", l["p"])
 print(f"Pós-teste: {(pares['p Holm'] <= ALPHA).sum()} de {len(pares)} pares diferem após Holm. Pares que NÃO diferem:")
-display(pares[pares["p Holm"] > ALPHA].style.format({"p": "{:.3f}", "p Holm": "{:.3f}", "r bisserial": "{:.2f}"}).hide(axis="index"))
+display(pares.loc[pares["p Holm"] > ALPHA, ["par", "p", "r bisserial", "p Holm"]].style.format({"p": "{:.3f}", "p Holm": "{:.3f}", "r bisserial": "{:.2f}"}).hide(axis="index"))
 
 verifica("W de Kendall entre 0 e 1", 0 <= W_kendall <= 1)
 verifica("Friedman: soma dos postos médios = k(k+1)/2", np.isclose(postos.mean().sum(), k * (k + 1) / 2))
 verifica("Holm à mão = statsmodels (28 pares)", np.allclose(holm_manual(pares["p"]), pares["p Holm"]))""")
-code("""fig, ax = plt.subplots(figsize=(6, 3.4))
-boot_rank = np.array([postos.iloc[np.random.default_rng(SEMENTE + i).integers(0, N, N)].mean() for i in range(2000)])
-lo, hi = np.percentile(boot_rank, [2.5, 97.5], axis=0)
-idx = [list(postos.columns).index(m_) for m_ in ranking.index]
-y = np.arange(len(ranking))[::-1]
-ax.errorbar(ranking["posto médio"], y, xerr=[ranking["posto médio"] - lo[idx], hi[idx] - ranking["posto médio"]],
-            fmt="o", color="k", capsize=3)
-ax.set_yticks(y, [f"{m_.replace('TA-', '')} · {FAMILIA[m_].replace(' (', '/').rstrip(')')}" for m_ in ranking.index], fontsize=8)
-ax.set_xlim(1, k); ax.set_xlabel("posto médio (1 = menor erro) e IC95% bootstrap", fontsize=9)
-ax.set_title(f"Friedman χ²({k - 1}) = {fr.statistic:.0f}; W de Kendall = {W_kendall:.2f}".replace(".", ","), fontsize=9)
-plt.tight_layout(); fig.savefig(FIGURAS / "exploratoria_friedman.png", dpi=300); plt.show()""")
+code("""curto = lambda m_: m_.replace("TA-", "")
+ordem13 = list(ranking.index)
+fig, ax = plt.subplots(1, 2, figsize=(11, 4.4), gridspec_kw={"width_ratios": [1.15, 1]})
+
+# A. boxplot do erro normalizado (0 = melhor dos 8 no dataset; 1 = pior)
+bp = ax[0].boxplot([norm[m_].to_numpy() for m_ in ordem13], tick_labels=[curto(m_) for m_ in ordem13], **ESTILO_BOX)
+for caixa in bp["boxes"]:
+    caixa.set_facecolor("0.8")
+ax[0].set_ylabel("erro normalizado no dataset\\n(0 = melhor dos 8; 1 = pior)", fontsize=9)
+ax[0].tick_params(axis="x", labelsize=8, rotation=30)
+ax[0].set_title(f"A. 8 algoritmos ajustados, n = {N} datasets\\n"
+                + f"Friedman χ²({k - 1}) = {fr.statistic:.0f}; p < 0,001; W de Kendall = {W_kendall:.2f}".replace(".", ","), fontsize=9)
+
+# B. matriz do pós-teste: p de Holm de cada par (Wilcoxon pareado)
+M = pd.DataFrame(np.nan, index=ordem13, columns=ordem13)
+for _, l in pares.iterrows():
+    M.loc[l["b"], l["a"]] = l["p Holm"]                    # triângulo inferior
+M = M.iloc[1:, :-1]                                       # tira a linha e a coluna vazias
+sig = (M <= ALPHA).astype(float).where(M.notna())
+ax[1].imshow(sig.to_numpy(), cmap=matplotlib.colors.ListedColormap(["#f2f2f2", "#4c72b0"]), vmin=0, vmax=1)
+for i_ in range(k - 1):
+    for j_ in range(k - 1):
+        v = M.iloc[i_, j_]
+        if pd.notna(v):
+            txt = "<0,001" if v < 0.001 else f"{v:.2f}".replace(".", ",")
+            ax[1].text(j_, i_, txt, ha="center", va="center", fontsize=6.5, color="white" if v <= ALPHA else "k")
+ax[1].set_xticks(range(k - 1), [curto(m_) for m_ in M.columns], fontsize=7, rotation=45, ha="right")
+ax[1].set_yticks(range(k - 1), [curto(m_) for m_ in M.index], fontsize=7)
+for lado in ax[1].spines.values():
+    lado.set_visible(False)
+ax[1].set_title("B. Pós-teste: Wilcoxon pareado + Holm (p ajustado)\\nazul = diferem (p ≤ 0,05); cinza = não diferem", fontsize=9)
+plt.tight_layout(); fig.savefig(FIGURAS / "exploratoria_friedman.png", dpi=300); plt.show()
+verifica("matriz do pós-teste tem os 28 pares", M.notna().sum().sum() == len(pares) == k * (k - 1) // 2)""")
 
 md("""**Como ler:**
 - **Friedman χ²(7) = 336,6; p ≈ 10⁻⁶⁹:** os 8 algoritmos ajustados não têm o mesmo desempenho.
@@ -779,8 +880,13 @@ md("""**Como ler:**
 - **Ordem:** no topo, **RealMLP, CatBoost e TabM** (postos 3,0 a 3,6), sem diferença entre si após Holm.
   O LightGBM (3,7) não difere de CatBoost e TabM, mas difere do RealMLP. Depois vem o XGBoost, e embaixo
   ExtraTrees, Random Forest e regressão linear.
-- **Pós-teste:** 20 dos 28 pares diferem após Holm. Os 8 que não diferem estão próximos na ordem (no máximo
-  dois postos de distância).
+- **Pós-teste (painel B, matriz):** 20 dos 28 pares diferem após Holm (células azuis). Os 8 que não diferem
+  (cinza) estão próximos na ordem, no máximo dois postos de distância. No topo, RealMLP, CatBoost e TabM
+  não diferem entre si; o LightGBM empata com CatBoost, TabM e XGBoost, mas perde para o RealMLP. Na base,
+  ExtraTrees e Random Forest empatam, e o modelo linear perde para todos.
+- **Boxplot (painel A):** o erro normalizado põe todos os datasets na mesma escala (0 = melhor dos 8 naquele
+  dataset), então dá para comparar as distribuições lado a lado. O modelo linear tem mediana perto de 1: em
+  muitos datasets é o pior dos 8.
 - **ANOVA com e sem blocos:** aqui as duas rejeitam (F = 83 e F = 92). Diferente do slide, porque o erro
   **normalizado** já tira o nível de cada dataset (todo dataset vai de 0 a 1), então sobra pouca variação
   de bloco para o DBC remover. A ANOVA em blocos continua sendo a análise correta para o desenho.""")
@@ -885,22 +991,142 @@ md("""**Como ler:**
   uma diferença pequena a favor dos pequenos.""")
 
 # ---------------------------------------------------------------------------
-md("""## 16. Quantos testes foram feitos?
+md("""## 16. Exploratória: separando por tipo de problema (binário, multiclasse, regressão)
+
+A base mistura três tipos de tarefa, cada um com sua métrica de erro: **binário** (1 − AUC), **multiclasse**
+(log loss) e **regressão** (RMSE). O Δ é sem unidade, mas é razoável perguntar se a conclusão vale **dentro**
+de cada tipo, e não só no conjunto. Três perguntas, cada uma em sua linha do mapa:
+
+| Pergunta | Linha do mapa | Teste | Efeito | Correção |
+|---|---|---|---|---|
+| (a) O ajuste reduz o erro **dentro** de cada tipo? | 2 pareados (×3) | Wilcoxon pareado unilateral | r bisserial, d_z | Holm entre 3 |
+| (b) O ganho **difere entre** os tipos? | k grupos independentes | Kruskal-Wallis (principal) e ANOVA | η²; A de Vargha-Delaney por par | Mann-Whitney + Holm |
+| (c) **Qual algoritmo** é melhor em cada tipo? | k tratamentos em blocos (×3) | Friedman nos erros ajustados | W de Kendall | Holm entre 3 |
+
+Em (c) cada tipo usa **uma métrica só** (por exemplo, só RMSE na regressão), então não há mistura de
+escalas dentro do teste.""")
+code("""grupos_t = {t: por_ds.loc[por_ds["problema"] == t, "Delta"].to_numpy() for t in TIPOS}
+verifica("os três tipos somam 142 datasets", sum(len(g_) for g_ in grupos_t.values()) == n)
+
+# (a) o ajuste reduz o erro dentro de cada tipo?
+linhas = []
+for t, g_ in grupos_t.items():
+    w_, p_ = wilcoxon_exato(g_)
+    linhas.append({"tipo": NOMES[t], "n": len(g_), "mediana Δ (%)": np.median(g_), "média Δ (%)": g_.mean(),
+                   "% com ganho": 100 * (g_ > 0).mean(), "r bisserial": r_bisserial(g_), "d_z": g_.mean() / g_.std(ddof=1),
+                   "W": w_, "p": p_})
+por_tipo = pd.DataFrame(linhas)
+por_tipo["p Holm"] = multipletests(por_tipo["p"], method="holm")[1]
+por_tipo["decisão (Holm)"] = por_tipo["p Holm"].map(decisao)
+for _, l in por_tipo.iterrows():
+    registra("16", f"Wilcoxon tuned × default ({l['tipo']})", "exploratória (Holm entre 3)", l["p"])
+print("(a) O ajuste reduz o erro dentro de cada tipo de problema?")
+display(por_tipo.style.format({"mediana Δ (%)": "{:.2f}", "média Δ (%)": "{:.2f}", "% com ganho": "{:.1f}", "r bisserial": "{:.2f}",
+                               "d_z": "{:.2f}", "W": "{:.0f}", "p": "{:.1e}", "p Holm": "{:.1e}"}).hide(axis="index"))
+verifica("Holm à mão = statsmodels (3 tipos)", np.allclose(holm_manual(por_tipo["p"]), por_tipo["p Holm"]))""")
+code("""# (b) o ganho difere entre os tipos? (k = 3 grupos independentes)
+gs = list(grupos_t.values())
+an16 = stats.f_oneway(*gs); kw16 = stats.kruskal(*gs)
+todos16 = np.concatenate(gs)
+eta2_16 = sum(len(g_) * (g_.mean() - todos16.mean())**2 for g_ in gs) / ((todos16 - todos16.mean())**2).sum()
+eps2_16 = kw16.statistic / (n - 1)          # ε² do Kruskal-Wallis = H / (n − 1)
+sw16 = stats.shapiro(np.concatenate([g_ - g_.mean() for g_ in gs]))
+dps16 = [g_.std(ddof=1) for g_ in gs]
+registra("16", "Kruskal-Wallis: Δ por tipo de problema", "exploratória", kw16.pvalue)
+registra("16", "ANOVA de um fator: Δ por tipo de problema", "exploratória", an16.pvalue)
+registra("16", "Shapiro nos resíduos da ANOVA (tipo de problema)", "pressuposto", sw16.pvalue)
+print("(b) O ganho difere entre os tipos?")
+print(f"Kruskal-Wallis: H = {kw16.statistic:.2f}, p = {kw16.pvalue:.1e}, ε² = {eps2_16:.3f}")
+print(f"ANOVA: F(2; {n - 3}) = {an16.statistic:.2f}, p = {an16.pvalue:.1e}, η² = {eta2_16:.3f}")
+print(f"pressupostos: Shapiro resíduos p = {sw16.pvalue:.1e}; s_max/s_min = {max(dps16) / min(dps16):.2f}")
+
+pos16 = []
+for (a, xa), (b, xb) in itertools.combinations(grupos_t.items(), 2):
+    pos16.append({"par": f"{NOMES_CURTOS[a]} × {NOMES_CURTOS[b]}", "mediana 1 (%)": np.median(xa), "mediana 2 (%)": np.median(xb),
+                  "A de Vargha-Delaney": vd_a(xa, xb), "p Mann-Whitney": stats.mannwhitneyu(xa, xb).pvalue})
+pos16 = pd.DataFrame(pos16); pos16["p Holm"] = multipletests(pos16["p Mann-Whitney"], method="holm")[1]
+pos16["decisão (Holm)"] = pos16["p Holm"].map(decisao)
+if kw16.pvalue <= ALPHA:
+    for _, l in pos16.iterrows():
+        registra("16", f"Mann-Whitney {l['par']} (pós-teste)", "exploratória: pós-teste (Holm entre 3)", l["p Mann-Whitney"])
+    print("Pós-teste (o Kruskal-Wallis rejeitou H0): Mann-Whitney + Holm")
+else:
+    print("Pós-teste não executado (o Kruskal-Wallis não rejeitou H0). Só o efeito A, descritivo:")
+display(pos16.style.format({"mediana 1 (%)": "{:.2f}", "mediana 2 (%)": "{:.2f}", "A de Vargha-Delaney": "{:.2f}",
+                            "p Mann-Whitney": "{:.1e}", "p Holm": "{:.1e}"}).hide(axis="index"))
+verifica("ε² do Kruskal-Wallis entre 0 e 1", 0 <= eps2_16 <= 1)""")
+code("""# (c) qual algoritmo é melhor dentro de cada tipo? Friedman nos erros ajustados (uma métrica por tipo)
+fried16, postos16 = [], {}
+for t in TIPOS:
+    e_ = erro_t.loc[por_ds.index[por_ds["problema"] == t]]
+    f_ = stats.friedmanchisquare(*[e_[c] for c in e_])
+    postos16[NOMES_CURTOS[t]] = e_.rank(axis=1).mean()
+    fried16.append({"tipo": NOMES[t], "n": len(e_), "χ²": f_.statistic, "W de Kendall": f_.statistic / (len(e_) * (k - 1)), "p": f_.pvalue})
+fried16 = pd.DataFrame(fried16); fried16["p Holm"] = multipletests(fried16["p"], method="holm")[1]
+for _, l in fried16.iterrows():
+    registra("16", f"Friedman 8 algoritmos ({l['tipo']})", "exploratória (Holm entre 3)", l["p"])
+print("(c) Friedman dentro de cada tipo (8 algoritmos ajustados):")
+display(fried16.style.format({"χ²": "{:.1f}", "W de Kendall": "{:.2f}", "p": "{:.1e}", "p Holm": "{:.1e}"}).hide(axis="index"))
+tab_postos16 = pd.DataFrame(postos16).assign(geral=postos.mean()).sort_values("geral")
+tab_postos16.index = [m_.replace("TA-", "") for m_ in tab_postos16.index]
+print("Posto médio de cada algoritmo (1 = menor erro), por tipo de problema:")
+display(tab_postos16.round(2))""")
+code("""fig, ax = plt.subplots(1, 3, figsize=(12, 4), sharey=True)
+ordem16 = por_modelo["modelo"].tolist()
+todos_g = por_dm["ganho"].to_numpy()
+for a_, t in zip(ax, TIPOS):
+    sub = por_dm[por_dm["dataset"].isin(por_ds.index[por_ds["problema"] == t])]
+    bp = a_.boxplot([sub.loc[sub["modelo"] == m_, "ganho"].to_numpy() for m_ in ordem16],
+                    tick_labels=[m_.replace("TA-", "") for m_ in ordem16], **ESTILO_BOX)
+    for caixa in bp["boxes"]:
+        caixa.set_facecolor(CORES[t]); caixa.set_alpha(0.45)
+    a_.axhline(0, color="r", ls="--", lw=0.9)
+    a_.set_title(f"{NOMES[t]}, n = {sub['dataset'].nunique()} datasets", fontsize=9)
+    a_.tick_params(axis="x", labelsize=7, rotation=45)
+ax[0].set_ylabel(ROTULO_GANHO, fontsize=8)
+ax[0].set_ylim(np.percentile(todos_g, 1) - 2, np.percentile(todos_g, 99) + 2)
+fig.suptitle("Ganho do ajuste por modelo, separado por tipo de problema (eixo cortado em P1–P99; acima de 0 = o ajuste reduziu o erro)", fontsize=9)
+plt.tight_layout(); fig.savefig(FIGURAS / "exploratoria_por_tipo.png", dpi=300); plt.show()""")
+
+md("""**Como ler:**
+- **(a) A conclusão vale dentro de cada tipo.** O ajuste reduz o erro nos três, com folga mesmo após Holm:
+  binário (mediana 2,74%; 92% dos datasets com ganho; p ≈ 10⁻¹⁷), multiclasse (5,23%; 100%; p ≈ 10⁻⁸) e
+  regressão (1,69%; 100%; p ≈ 10⁻¹³). Os 6 datasets em que o ajuste piorou são **todos binários**. Logo, o
+  resultado do protocolo **não vem da mistura** de tipos: aparece em cada um separadamente.
+- **(b) O tamanho do ganho depende do tipo.** Kruskal-Wallis H = 21,1; p ≈ 3×10⁻⁵; ε² = 0,15 (efeito
+  moderado; o tipo explica ~15% da variação dos postos). A ANOVA concorda (p = 0,006), mas os resíduos não
+  são normais, então o Kruskal-Wallis é a leitura principal. No pós-teste, **os três pares diferem** após
+  Holm: **multiclasse** ganha mais que binário (A = 0,75 a favor do multiclasse) e que regressão (A = 0,80);
+  binário ganha um pouco mais que regressão (A = 0,61; p Holm = 0,044, no limite).
+- **Leitura de engenharia:** em multiclasse o ajuste rende o dobro do típico (~5%); em regressão, a mediana
+  é só ~1,7%, mas **nenhum** dataset piorou. A média da regressão (3,6%) é puxada por poucos datasets com
+  ganho grande.
+- **(c) Qual algoritmo é melhor muda pouco com o tipo.** Os três Friedman rejeitam H0 (W de Kendall de 0,31
+  a 0,42). RealMLP e CatBoost ficam no topo nos três tipos (o CatBoost é o 1º em binário; o RealMLP em
+  multiclasse e regressão), e o modelo linear, o Random Forest e o ExtraTrees ficam embaixo. A maior mudança
+  é o XGBoost, que cai para 5º em multiclasse (atrás também do TabM e do LightGBM).
+- **Figura (por modelo e tipo):** em cada painel a métrica é uma só, então as caixas são comparáveis sem
+  misturar escalas. Multiclasse tem as caixas mais altas em quase todos os modelos.
+- **Cuidado:** o tipo de problema não foi sorteado; vem junto com domínio, tamanho e tipo de divisão. E o
+  grupo multiclasse é pequeno (n = 25). É associação, não causa.""")
+
+# ---------------------------------------------------------------------------
+md("""## 17. Quantos testes foram feitos?
 
 O roteiro (Seção 9) pede que se relate **quantos testes** foram feitos. Só os 2 testes do **protocolo**
 decidem a hipótese do artigo. Os exploratórios **não** têm correção entre seções (só dentro das seções 12,
-13 e 14, com Holm) e devem ser lidos como descrição.""")
+13, 14 e 16, com Holm) e devem ser lidos como descrição.""")
 code("""tab_testes = pd.DataFrame(testes)
 display(tab_testes.groupby("papel", sort=False).size().rename("nº de testes").to_frame())
 print(f"Total de testes de hipótese executados: {len(tab_testes)}")
 verifica("exatamente 2 testes sobre a hipótese do protocolo", tab_testes["papel"].str.startswith("protocolo").sum() == 2)""")
 
-md("""**Como ler:** 62 testes no total, e só 2 decidem a hipótese do artigo. Dos exploratórios, 39 são
-pós-testes ou comparações por modelo já corrigidos por Holm dentro da própria seção. **Exclusões:**
+md("""**Como ler:** 74 testes no total, e só 2 decidem a hipótese do artigo. Dos exploratórios, 48 são
+pós-testes ou comparações por modelo ou por tipo já corrigidos por Holm dentro da própria seção. **Exclusões:**
 nenhum dataset nem resultado foi excluído (0 imputados, 142 de 142 com pares completos).""")
 
 # ---------------------------------------------------------------------------
-md("""## 17. Resumo da validação e números para o artigo
+md("""## 18. Resumo da validação e números para o artigo
 
 Se alguma checagem interna falhar, a célula abaixo **levanta erro** e a análise não deve ser usada.""")
 code("""res_int = pd.DataFrame(internas)
@@ -919,6 +1145,9 @@ code("""numeros = pd.DataFrame([
     ("Tamanho de efeito", f"r bisserial = {r_b:.2f}; d_z = {dz:.2f}"),
     ("Menor d_z detectável (80% de poder)", f"{mde[n]:.2f} (n = 26 detectaria {mde[26]:.2f})"),
     ("Decisão (α = 0,05)", decisao(p_exato)),
+    ("Por tipo (exploratório): mediana Δ", " | ".join(f"{NOMES_CURTOS[t]} {np.median(g_):.2f}%" for t, g_ in grupos_t.items())),
+    ("Por tipo (exploratório): Kruskal-Wallis", f"H = {kw16.statistic:.2f}; p = {kw16.pvalue:.1e}; ε² = {eps2_16:.2f}"),
+    ("Testes de hipótese executados", f"{len(tab_testes)} (2 do protocolo)"),
 ], columns=["item", "valor"])
 display(numeros.style.hide(axis="index"))""")
 

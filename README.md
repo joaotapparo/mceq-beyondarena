@@ -68,9 +68,11 @@ datasets). Nenhum dataset foi excluído. Os splits de cada dataset são agregado
 │   └── tabarena_beyondarena/      # exemplo de dataset do BeyondArena (Parquet + metadados oficiais)
 │       └── mice_protein_trisomy_discriminant/   # UCI, CC BY 4.0
 ├── figuras/                       # geradas pelo notebook
-│   ├── figura1.png
+│   ├── figura1.png                # boxplot do ganho: todos e por tipo de problema
+│   ├── exploratoria_dispersao.png # erro default × tuned e histograma de Δ
 │   ├── exploratoria_por_modelo.png
-│   └── exploratoria_friedman.png
+│   ├── exploratoria_por_tipo.png  # boxplot por modelo, um painel por tipo de problema
+│   └── exploratoria_friedman.png  # boxplot dos 8 algoritmos + matriz do pós-teste (Holm)
 └── arquivo/cortical-labs/         # análise anterior (base trocada)
 ```
 
@@ -97,7 +99,7 @@ python3.12 -m venv .venv
 .venv/bin/jupyter nbconvert --to notebook --execute --inplace analise.ipynb
 ```
 
-A execução é determinística (semente 2026 no bootstrap e nas figuras). A última seção traz **38 checagens
+A execução é determinística (semente 2026 no bootstrap e nas figuras). A última seção traz **43 checagens
 internas** (integridade dos dados, fórmulas manuais iguais às do SciPy/statsmodels, Holm à mão igual ao
 gabarito da aula 08). Se alguma falhar, o notebook para com erro.
 
@@ -119,6 +121,10 @@ Para editar texto ou código do notebook, altere `scripts/gerar_notebook.py` e r
 | t pareado unilateral (alternativo) | t(141) = 10,06; p < 0,001 |
 | Tamanho de efeito | r bisserial = 0,97; d_z = 0,84 |
 
+**Como ler o ganho:** ganho = 100 × (1 − erro_tuned / erro_default), comparando o **mesmo modelo no mesmo
+dataset** com e sem ajuste. Positivo = o ajuste reduziu o erro; negativo = aumentou. Δ = média dos 8 modelos
+no dataset. Exemplo: em *credit_approval*, 4 modelos melhoram e 4 pioram, e Δ = +0,91%.
+
 **Decisão:** rejeita-se H0 a α = 0,05. Nesta base, o ajuste de hiperparâmetros reduziu o erro de teste de
 forma **consistente** (96% dos datasets), mas **modesta** (mediana de 2,7%), a um custo de 20 a 40 vezes o
 tempo de treino da configuração padrão.
@@ -136,14 +142,20 @@ sem unidade.
 - **Por modelo (Wilcoxon + Holm, 8 testes):** os 8 melhoram. RealMLP, LightGBM e XGBoost ganham 2–3%
   (mediana); CatBoost, TabM, regressão linear e Random Forest, 0,5–1,3%.
 - **8 algoritmos em blocos:** Friedman χ²(7) = 336,6; p < 0,001; W de Kendall = 0,34. RealMLP, CatBoost e
-  TabM no topo, sem diferença entre si após Holm; regressão linear por último.
+  TabM no topo, sem diferença entre si após Holm; regressão linear por último. Pós-teste (Wilcoxon + Holm,
+  28 pares) mostrado como matriz: 20 pares diferem.
+- **Tipo de problema (binário, multiclasse, regressão):** o ajuste reduz o erro **dentro de cada tipo**
+  (Wilcoxon + Holm, os 3 com p < 0,001; medianas 2,74%, 5,23% e 1,69%). O ganho difere entre os tipos
+  (Kruskal-Wallis H = 21,1; p < 0,001; ε² = 0,15): multiclasse ganha mais, e os três pares diferem após Holm.
+  Os 6 datasets em que o ajuste piorou são todos binários. Friedman por tipo: RealMLP e CatBoost no topo nos
+  três.
 - **Tipo de divisão (k = 3 independentes):** Kruskal-Wallis H = 8,07; p = 0,018; η² = 0,055. Ganho maior
   em divisões agrupadas, menor nas temporais; nenhum par difere após Holm.
 - **Pequenos × grandes (mediana de instâncias):** Welch p = 0,35; Mann-Whitney p = 0,11; A = 0,58. Não
   rejeita.
 
-O notebook executa 62 testes de hipótese: 2 do protocolo, 2 de pressupostos, 6 de demonstração do mapa e 52
-exploratórios (39 deles com correção de Holm dentro da própria seção).
+O notebook executa 74 testes de hipótese: 2 do protocolo, 3 de pressupostos, 6 de demonstração do mapa e 63
+exploratórios (48 deles com correção de Holm dentro da própria seção).
 
 ## Limitações
 
