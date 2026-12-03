@@ -626,7 +626,7 @@ def marca_zero(ax):
 
 grupos_fig = [d] + [por_ds.loc[por_ds["problema"] == t, "Delta"].to_numpy() for t in TIPOS]
 rotulos = [f"todos\\n(n = {n})"] + [f"{NOMES_CURTOS[t]}\\n(n = {len(g)})" for t, g in zip(TIPOS, grupos_fig[1:])]
-fig, ax = plt.subplots(figsize=(7.4, 4.2))
+fig, ax = plt.subplots(figsize=(8.6, 3.8))   # mesma proporção da coluna dupla do artigo
 bp = ax.boxplot(grupos_fig, tick_labels=rotulos, **ESTILO_BOX)
 for caixa, cor in zip(bp["boxes"], ["0.75"] + [CORES[t] for t in TIPOS]):
     caixa.set_facecolor(cor); caixa.set_alpha(0.55)
@@ -635,7 +635,7 @@ marca_zero(ax)
 ax.set_ylabel(ROTULO_GANHO, fontsize=9)
 ax.set_ylim(top=d.max() * 1.15)
 ax.text(1, 0.985, "protocolo", transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=8, style="italic")
-ax.text(3, 0.985, "exploratório: por tipo de problema (seção 16)", transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=8, style="italic")
+ax.text(3, 0.985, "exploratório: por tipo de problema", transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=8, style="italic")
 ax.annotate("acima de 0: o ajustado erra menos que o padrão", xy=(0.99, 0.03), xycoords="axes fraction", ha="right", fontsize=7, color="0.3")
 ax.set_title(f"Ganho do ajuste por dataset — média {media_d:.1f}% [IC95% {ic[0]:.1f}; {ic[1]:.1f}], "
              f"mediana {np.median(d):.1f}%".replace(".", ","), fontsize=9)
