@@ -5,7 +5,16 @@ Quantitativa** (PUC-Campinas, Engenharia de Software, 2º semestre de 2026).
 
 **Equipe:** João Victor Rokemback Tapparo · Thiago Ryuji Ogawa
 
-**Vídeo (YouTube, não listado):** _a definir_
+**Vídeo (YouTube, não listado):** https://youtu.be/_ZwOt2NMKFU
+
+| Entregável | Arquivo |
+|---|---|
+| Artigo (template ACM, 4 páginas) | [`documentos/artigo_beyondarena.pdf`](documentos/artigo_beyondarena.pdf) |
+| Protocolo de 1 página (25/11/2026) | [`documentos/protocolo.pdf`](documentos/protocolo.pdf) |
+| Vídeo (≤ 10 min) | https://youtu.be/_ZwOt2NMKFU |
+| Análise completa, executada | [`analise.ipynb`](analise.ipynb) |
+
+[![Páginas do artigo](documentos/imagens/artigo_paginas.png)](documentos/artigo_beyondarena.pdf)
 
 > **Troca de base (25/11/2026).** Por sugestão do professor, a base anterior (Cortical Labs, n = 26 chips)
 > foi trocada por uma base maior. A análise anterior está preservada em [`arquivo/cortical-labs/`](arquivo/cortical-labs/).
@@ -74,8 +83,10 @@ datasets). Nenhum dataset foi excluído. Os splits de cada dataset são agregado
 │   ├── exploratoria_dispersao.png # erro default × tuned e histograma de Δ
 │   ├── exploratoria_por_modelo.png
 │   ├── exploratoria_por_tipo.png  # boxplot por modelo, um painel por tipo de problema
+│   ├── pos_teste_por_tipo.png     # matrizes do pós-teste (28 pares) em cada tipo de problema
 │   └── exploratoria_friedman.png  # boxplot dos 8 algoritmos + matriz do pós-teste (Holm)
 ├── documentos/                    # artigo e protocolo em PDF
+│   └── imagens/                   # prints do artigo e do vídeo usados neste README
 └── arquivo/cortical-labs/         # análise anterior (base trocada)
 ```
 
@@ -84,8 +95,8 @@ datasets). Nenhum dataset foi excluído. Os splits de cada dataset são agregado
 Requer Python 3.12.
 
 ```bash
-git clone <url-deste-repositorio>
-cd computacao-experimental
+git clone https://github.com/joaotapparo/mceq-beyondarena.git
+cd mceq-beyondarena
 
 # opção A: uv
 uv venv --python 3.12 .venv
@@ -102,7 +113,7 @@ python3.12 -m venv .venv
 .venv/bin/jupyter nbconvert --to notebook --execute --inplace analise.ipynb
 ```
 
-A execução é determinística (semente 2026 no bootstrap e nas figuras). A última seção traz **43 checagens
+A execução é determinística (semente 2026 no bootstrap e nas figuras). A última seção traz **46 checagens
 internas** (integridade dos dados, fórmulas manuais iguais às do SciPy/statsmodels, Holm à mão igual ao
 gabarito da aula 08). Se alguma falhar, o notebook para com erro.
 
@@ -123,6 +134,11 @@ Para editar texto ou código do notebook, altere `scripts/gerar_notebook.py` e r
 | Wilcoxon pareado unilateral (principal) | W = 10 023; p < 0,001 |
 | t pareado unilateral (alternativo) | t(141) = 10,06; p < 0,001 |
 | Tamanho de efeito | r bisserial = 0,97; d_z = 0,84 |
+
+![Figura 1: boxplot do ganho do ajuste, todos os datasets e por tipo de problema](figuras/figura1.png)
+
+*Figura 1 do artigo. A caixa "todos" responde à hipótese do protocolo; as caixas por tipo são exploratórias.
+Linha: mediana; losango: média; bigodes: 1,5 IQR; círculos: outliers; tracejado vermelho: ganho zero.*
 
 **Como ler o ganho:** ganho = 100 × (1 − erro_tuned / erro_default), comparando o **mesmo modelo no mesmo
 dataset** com e sem ajuste. Positivo = o ajuste reduziu o erro; negativo = aumentou. Δ = média dos 8 modelos
@@ -150,15 +166,48 @@ sem unidade.
 - **Tipo de problema (binário, multiclasse, regressão):** o ajuste reduz o erro **dentro de cada tipo**
   (Wilcoxon + Holm, os 3 com p < 0,001; medianas 2,74%, 5,23% e 1,69%). O ganho difere entre os tipos
   (Kruskal-Wallis H = 21,1; p < 0,001; ε² = 0,15): multiclasse ganha mais, e os três pares diferem após Holm.
-  Os 6 datasets em que o ajuste piorou são todos binários. Friedman por tipo: RealMLP e CatBoost no topo nos
-  três.
+  Os 6 datasets em que o ajuste piorou são todos binários. Friedman por tipo: CatBoost 1º no binário, RealMLP
+  no multiclasse e na regressão. Pós-teste por tipo (Wilcoxon + Holm, 28 pares cada, `pos_teste_por_tipo.png`):
+  18, 10 e 22 pares diferem.
 - **Tipo de divisão (k = 3 independentes):** Kruskal-Wallis H = 8,07; p = 0,018; η² = 0,055. Ganho maior
   em divisões agrupadas, menor nas temporais; nenhum par difere após Holm.
 - **Pequenos × grandes (mediana de instâncias):** Welch p = 0,35; Mann-Whitney p = 0,11; A = 0,58. Não
   rejeita.
 
-O notebook executa 74 testes de hipótese: 2 do protocolo, 3 de pressupostos, 6 de demonstração do mapa e 63
-exploratórios (48 deles com correção de Holm dentro da própria seção).
+O notebook executa 159 testes de hipótese: 2 do protocolo, 3 de pressupostos, 6 de demonstração do mapa e 148
+exploratórios (132 deles com correção de Holm dentro da própria família; 112 são pós-testes de 28 pares).
+
+## Figuras
+
+Todas são geradas pelo notebook (300 dpi, pasta [`figuras/`](figuras/)).
+
+**Distribuição do ganho.** Cada ponto compara o erro padrão e o erro ajustado de um dataset (escala log), e o
+histograma mostra Δ com o IC95% da média.
+
+![Erro default × tuned e histograma de Δ](figuras/exploratoria_dispersao.png)
+
+**Ganho por algoritmo** (exploratório; Wilcoxon + Holm, 8 testes).
+
+![Boxplot do ganho por modelo](figuras/exploratoria_por_modelo.png)
+
+**8 algoritmos ajustados em blocos** (exploratório): boxplot do erro normalizado e matriz do pós-teste
+(Wilcoxon pareado + Holm, 28 pares).
+
+![Friedman e pós-teste geral](figuras/exploratoria_friedman.png)
+
+**Por tipo de problema** (exploratório): ganho do ajuste de cada modelo em cada tipo e, abaixo, a matriz do
+pós-teste dos 8 algoritmos ajustados em cada tipo (Figura 3 do artigo).
+
+![Boxplot por modelo em cada tipo de problema](figuras/exploratoria_por_tipo.png)
+
+![Pós-teste por tipo de problema](figuras/pos_teste_por_tipo.png)
+
+## Vídeo
+
+[![Slides do vídeo](documentos/imagens/video_prints.png)](https://youtu.be/_ZwOt2NMKFU)
+
+*Alguns slides do vídeo (clique para assistir): o Wilcoxon pareado, o ganho por tipo de problema, o pós-teste
+dos 8 algoritmos e o ganho × custo por algoritmo.*
 
 ## Limitações
 

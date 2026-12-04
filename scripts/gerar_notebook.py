@@ -642,23 +642,24 @@ ROTULO_GANHO = "ganho do ajuste (%)\\n= 100 × (1 − erro tuned / erro default)
 
 def marca_zero(ax):
     ax.axhline(0, color="r", ls="--", lw=0.9)
-    ax.text(1.005, 0, " 0 = sem ganho", transform=ax.get_yaxis_transform(), color="r", fontsize=7, va="center")
+    ax.text(1.005, 0, " 0", transform=ax.get_yaxis_transform(), color="r", fontsize=7, va="center")
 
 grupos_fig = [d] + [por_ds.loc[por_ds["problema"] == t, "Delta"].to_numpy() for t in TIPOS]
 rotulos = [f"todos\\n(n = {n})"] + [f"{NOMES_CURTOS[t]}\\n(n = {len(g)})" for t, g in zip(TIPOS, grupos_fig[1:])]
-fig, ax = plt.subplots(figsize=(8.6, 3.8))   # mesma proporção da coluna dupla do artigo
+fig, ax = plt.subplots(figsize=(3.9, 3.1))   # largura de uma coluna do artigo
 bp = ax.boxplot(grupos_fig, tick_labels=rotulos, **ESTILO_BOX)
+ax.tick_params(labelsize=7)
 for caixa, cor in zip(bp["boxes"], ["0.75"] + [CORES[t] for t in TIPOS]):
     caixa.set_facecolor(cor); caixa.set_alpha(0.55)
 ax.axvline(1.5, color="0.6", lw=0.8)
 marca_zero(ax)
-ax.set_ylabel(ROTULO_GANHO, fontsize=9)
-ax.set_ylim(top=d.max() * 1.15)
-ax.text(1, 0.985, "protocolo", transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=8, style="italic")
-ax.text(3, 0.985, "exploratório: por tipo de problema", transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=8, style="italic")
-ax.annotate("acima de 0: o ajustado erra menos que o padrão", xy=(0.99, 0.03), xycoords="axes fraction", ha="right", fontsize=7, color="0.3")
-ax.set_title(f"Ganho do ajuste por dataset — média {media_d:.1f}% [IC95% {ic[0]:.1f}; {ic[1]:.1f}], "
-             f"mediana {np.median(d):.1f}%".replace(".", ","), fontsize=9)
+ax.set_ylabel(ROTULO_GANHO, fontsize=7)
+ax.set_ylim(top=d.max() * 1.18)
+ax.text(1, 0.985, "protocolo", transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=6.5, style="italic")
+ax.text(3, 0.985, "exploratório: por tipo", transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=6.5, style="italic")
+ax.annotate("acima de 0: o ajustado erra menos", xy=(0.99, 0.03), xycoords="axes fraction", ha="right", fontsize=6, color="0.3")
+ax.set_title(f"Ganho do ajuste por dataset: média {media_d:.1f}%\\n[IC95% {ic[0]:.1f}; {ic[1]:.1f}], "
+             f"mediana {np.median(d):.1f}%".replace(".", ","), fontsize=7.5)
 plt.tight_layout(); fig.savefig(FIGURAS / "figura1.png", dpi=300); plt.show()""")
 
 md("""**Como ler:** a caixa de "todos" fica **inteira acima de zero**: em pelo menos 3/4 dos datasets o ajuste
@@ -724,7 +725,12 @@ robustez = pd.DataFrame([
 ])
 display(robustez.style.format({"média": "{:.2f}", "mediana": "{:.2f}", "% > 0": "{:.1f}", "d_z": "{:.2f}",
                                "r bisserial": "{:.2f}", "p exato": "{:.1e}"}).hide(axis="index"))
-verifica("todas as variantes levam à mesma decisão do protocolo", (robustez["p exato"] <= ALPHA).all() == (p_exato <= ALPHA))""")
+verifica("todas as variantes levam à mesma decisão do protocolo", (robustez["p exato"] <= ALPHA).all() == (p_exato <= ALPHA))
+
+# teste de sinais: não supõe simetria das diferenças (o Wilcoxon supõe)
+sinais = stats.binomtest(int((d > 0).sum()), int((d != 0).sum()), 0.5, alternative="greater")
+registra("11", "teste de sinais unilateral (binomial exato)", "exploratória: sensibilidade", sinais.pvalue)
+print(f"Teste de sinais: {int((d > 0).sum())} ganhos em {int((d != 0).sum())}; p = {sinais.pvalue:.2e}")""")
 
 md("""**Como ler:**
 - **Todas as variantes rejeitam H0**, com 95% a 98% dos datasets com ganho e r bisserial de 0,93 a 0,98. A
@@ -1091,6 +1097,57 @@ tab_postos16 = pd.DataFrame(postos16).assign(geral=postos.mean()).sort_values("g
 tab_postos16.index = [m_.replace("TA-", "") for m_ in tab_postos16.index]
 print("Posto médio de cada algoritmo (1 = menor erro), por tipo de problema:")
 display(tab_postos16.round(2))""")
+code("""# (d) pós-teste dentro de cada tipo: 28 Wilcoxon bilaterais na diferença relativa + Holm por tipo
+pos_tipo, mats16 = [], {}
+for t in TIPOS:
+    e_ = erro_t.loc[por_ds.index[por_ds["problema"] == t]]
+    ordem_t = list(e_.rank(axis=1).mean().sort_values().index)        # 1º = menor posto médio
+    linhas_t = []
+    for a, b in itertools.combinations(ordem_t, 2):                  # a tem posto médio melhor que b
+        dif = (2 * (e_[b] - e_[a]) / (e_[a] + e_[b])).fillna(0)       # zero quando os dois erros são zero
+        linhas_t.append({"tipo": NOMES_CURTOS[t], "a": a, "b": b, "p": stats.wilcoxon(dif, method="asymptotic").pvalue,
+                         "r bisserial": r_bisserial(dif)})
+    lt = pd.DataFrame(linhas_t); lt["p Holm"] = multipletests(lt["p"], method="holm")[1]
+    for _, l in lt.iterrows():
+        registra("16", f"Wilcoxon {curto(l['a'])} × {curto(l['b'])} ({l['tipo']}, pós-teste)", "exploratória: pós-teste (Holm entre 28)", l["p"])
+    verifica(f"pós-teste {NOMES_CURTOS[t]}: 28 pares", len(lt) == 28)
+    pos_tipo.append(lt)
+    M_ = pd.DataFrame(np.nan, index=ordem_t, columns=ordem_t)
+    for _, l in lt.iterrows():
+        M_.loc[l["b"], l["a"]] = l["p Holm"]
+    mats16[t] = M_.iloc[1:, :-1]
+pos_tipo = pd.concat(pos_tipo, ignore_index=True)
+resumo_pos = pos_tipo.assign(dif=pos_tipo["p Holm"] <= ALPHA).groupby("tipo", sort=False).agg(
+    pares_que_diferem=("dif", "sum"),
+    r_min=("r bisserial", lambda r_: r_[pos_tipo.loc[r_.index, "p Holm"] <= ALPHA].abs().min()),
+    r_max=("r bisserial", lambda r_: r_[pos_tipo.loc[r_.index, "p Holm"] <= ALPHA].abs().max()))
+print("(d) Pós-teste por tipo (Wilcoxon bilateral + Holm entre os 28 pares de cada tipo):")
+display(resumo_pos.round(2))
+print("Pares que diferem (r bisserial > 0 favorece a, o modelo de melhor posto no tipo):")
+display(pos_tipo.loc[pos_tipo["p Holm"] <= ALPHA].assign(a=lambda t_: t_["a"].map(curto), b=lambda t_: t_["b"].map(curto))
+        .style.format({"p": "{:.1e}", "p Holm": "{:.1e}", "r bisserial": "{:.2f}"}).hide(axis="index"))
+ABREV = {"TA-RealMLP": "MLP", "CatBoost": "CB", "TA-TabM": "TabM", "LightGBM": "LGBM", "XGBoost": "XGB",
+         "ExtraTrees": "ET", "RandomForest": "RF", "LinearModel": "LIN"}
+
+fig, ax = plt.subplots(1, 3, figsize=(10, 3.7))
+cmap16 = matplotlib.colors.ListedColormap(["#f2f2f2", "#4c72b0"])
+for a_, t in zip(ax, TIPOS):
+    M_ = mats16[t]
+    a_.imshow((M_ <= ALPHA).astype(float).where(M_.notna()).to_numpy(), cmap=cmap16, vmin=0, vmax=1)
+    for i_ in range(M_.shape[0]):
+        for j_ in range(M_.shape[1]):
+            v = M_.iloc[i_, j_]
+            if pd.notna(v):
+                a_.text(j_, i_, "<0,001" if v < 0.001 else (f"{v:.3f}" if v < 0.01 else f"{v:.2f}").replace(".", ","), ha="center",
+                        va="center", fontsize=6.5, color="white" if v <= ALPHA else "k")
+    a_.set_xticks(range(M_.shape[1]), [ABREV[m_] for m_ in M_.columns], fontsize=9)
+    a_.set_yticks(range(M_.shape[0]), [ABREV[m_] for m_ in M_.index], fontsize=9)
+    a_.tick_params(length=0)
+    for lado in a_.spines.values():
+        lado.set_visible(False)
+    n_dif = int((M_ <= ALPHA).sum().sum())
+    a_.set_title(f"{NOMES[t]}, n = {int((por_ds['problema'] == t).sum())}\\n{n_dif} de 28 pares diferem", fontsize=10)
+plt.tight_layout(); fig.savefig(FIGURAS / "pos_teste_por_tipo.png", dpi=300); plt.show()""")
 code("""fig, ax = plt.subplots(1, 3, figsize=(12, 4), sharey=True)
 ordem16 = por_modelo["modelo"].tolist()
 todos_g = por_dm["ganho"].to_numpy()
@@ -1127,6 +1184,10 @@ md("""**Como ler:**
   é o XGBoost, que cai para 5º em multiclasse (atrás também do TabM e do LightGBM).
 - **Figura (por modelo e tipo):** em cada painel a métrica é uma só, então as caixas são comparáveis sem
   misturar escalas. Multiclasse tem as caixas mais altas em quase todos os modelos.
+- **(d) Pós-teste por tipo** (figura `pos_teste_por_tipo.png`): Wilcoxon bilateral na diferença relativa
+  pareada + Holm entre os 28 pares de cada tipo. Diferem 18 pares no binário, 10 no multiclasse e 22 na
+  regressão. No binário, o CatBoost (1º) não difere de RealMLP, TabM e LightGBM; no multiclasse, RealMLP,
+  TabM e CatBoost empatam; na regressão, o RealMLP difere de todos os outros 7.
 - **Cuidado:** o tipo de problema não foi sorteado; vem junto com domínio, tamanho e tipo de divisão. E o
   grupo multiclasse é pequeno (n = 25). É associação, não causa.""")
 
@@ -1141,8 +1202,9 @@ display(tab_testes.groupby("papel", sort=False).size().rename("nº de testes").t
 print(f"Total de testes de hipótese executados: {len(tab_testes)}")
 verifica("exatamente 2 testes sobre a hipótese do protocolo", tab_testes["papel"].str.startswith("protocolo").sum() == 2)""")
 
-md("""**Como ler:** 74 testes no total, e só 2 decidem a hipótese do artigo. Dos exploratórios, 48 são
-pós-testes ou comparações por modelo ou por tipo já corrigidos por Holm dentro da própria seção. **Exclusões:**
+md("""**Como ler:** 159 testes no total, e só 2 decidem a hipótese do artigo. Dos 148 exploratórios, 132 são
+pós-testes ou comparações por modelo ou por tipo já corrigidos por Holm dentro da própria família (112 deles
+são os pós-testes de 28 pares: 1 geral e 3 por tipo de problema). **Exclusões:**
 nenhum dataset nem resultado foi excluído (0 imputados, 142 de 142 com pares completos).""")
 
 # ---------------------------------------------------------------------------

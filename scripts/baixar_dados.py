@@ -5,7 +5,7 @@ Uso (na raiz do repositório):
 
 O que baixa (nada é editado depois de baixado):
 1. Os resultados por split dos 8 modelos com HPO no BeyondArena (`hpo_results.parquet`), publicados
-   pelos autores em https://data.tabarena.ai/. São os mesmos arquivos que o pacote `tabarena` baixa.
+   pelos autores no servidor data.tabarena.ai (só os arquivos abrem; o servidor não tem página nem lista pastas; URLs completas em URL_RESULTADOS). São os mesmos arquivos que o pacote `tabarena` baixa.
 2. Os metadados das tarefas (`BeyondArena_tasks_metadata.csv`), versionados no repositório
    autogluon/tabarena, fixados em um commit.
 
